@@ -1,0 +1,5 @@
+# See doc/02_network-restriction.md in ros2-devenv
+networks:
+  default:
+    driver_opts:
+      com.docker.network.bridge.name: ${ROS2_BRIDGE:-ros2-tb3}

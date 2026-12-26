@@ -65,6 +65,11 @@ OK goal=(0.55, -0.55) real=(0.38, -0.49) error=0.18m time=7s nav2=SUCCEEDED
 docker compose down
 ```
 
+## 内部ネットワークへの接続を止める
+
+`.env` の `COMPOSE_FILE` に `compose.restricted.yaml` を加えると、コンテナからPCと内部ネットワークに接続できなくなる。
+コンテナを起動する前に、`ros2-devenv` の `doc/02_network-restriction.md` に従ってファイアウォールを有効にする。
+
 ## ファイル
 
 | ファイル | 役割 |
