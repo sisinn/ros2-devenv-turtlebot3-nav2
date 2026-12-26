@@ -1,0 +1,22 @@
+# Every compose file here takes its settings from the file with the same name in
+# ros2-devenv, which is expected next to this folder. Set ROS2_DEVENV in .env if
+# it is elsewhere.
+name: ros2-tb3
+
+services:
+  dev:
+    extends:
+      file: ${ROS2_DEVENV:-../ros2-devenv}/compose.yaml
+      service: dev
+    image: ros-tb3-nav2:lyrical
+    build:
+      context: .
+    volumes:
+      # There is nothing to build, so the workspace is this folder
+      - type: bind
+        source: .
+        target: /ws
+        read_only: true
+
+volumes:
+  home:

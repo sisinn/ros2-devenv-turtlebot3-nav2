@@ -1,0 +1,5 @@
+services:
+  dev:
+    extends:
+      file: ${ROS2_DEVENV:-../ros2-devenv}/compose.gpu.yaml
+      service: dev
