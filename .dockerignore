@@ -1,3 +1,4 @@
 # Only what the image needs
 *
+!colcon-defaults.yaml
 !navigate.py
