@@ -16,9 +16,12 @@ import subprocess
 import sys
 import time
 
+from action_msgs.msg import GoalStatus
 from geometry_msgs.msg import PoseStamped
-from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
+from nav2_msgs.action import NavigateToPose
+from nav2_simple_commander.robot_navigator import BasicNavigator
 import rclpy
+from rclpy.action import ActionClient
 
 MODEL = 'turtlebot3_waffle'
 START = (-2.0, -0.5)
@@ -27,6 +30,9 @@ GOALS = [(0.55, -0.55), (0.0, 2.0), START]
 TOLERANCE_M = 0.35
 TIMEOUT_S = 90
 STARTUP_S = 90
+# Nav2 answers a request at once, so a longer silence means it got lost
+ANSWER_S = 5
+ATTEMPTS = 5
 
 
 def real_position():
@@ -96,6 +102,52 @@ def pose(nav, x, y):
     return msg
 
 
+def answer(nav, future, timeout=ANSWER_S):
+    """Return the answer to a request, or None if it does not come in time."""
+    rclpy.spin_until_future_complete(nav, future, timeout_sec=timeout)
+    return future.result() if future.done() else None
+
+
+def send_goal(nav, x, y):
+    """Send a goal until Nav2 accepts it. Return its handle, or None.
+
+    A client that connects while Nav2 is starting can stay without answers for
+    good. Sending again does not help, but a new client does, so every attempt
+    uses its own. If Nav2 did get the earlier goal, the new one replaces it.
+    """
+    for attempt in range(1, ATTEMPTS + 1):
+        client = ActionClient(nav, NavigateToPose, 'navigate_to_pose')
+        reason = 'no action server'
+        if client.wait_for_server(timeout_sec=ANSWER_S):
+            goal = NavigateToPose.Goal(pose=pose(nav, x, y))
+            handle = answer(nav, client.send_goal_async(goal))
+            if handle is not None and handle.accepted:
+                return handle
+            reason = 'no answer' if handle is None else 'rejected'
+        print(f'goal not accepted ({reason}), attempt {attempt} of {ATTEMPTS}', flush=True)
+        client.destroy()
+        time.sleep(1)
+    return None
+
+
+def drive(nav, x, y):
+    """Drive to a goal and return how it ended according to Nav2.
+
+    BasicNavigator.goToPose() and cancelTask() are not used: like
+    waitUntilNav2Active(), they wait for an answer without a timeout.
+    """
+    handle = send_goal(nav, x, y)
+    if handle is None:
+        return 'NOT_ACCEPTED'
+    result = answer(nav, handle.get_result_async(), TIMEOUT_S)
+    if result is None:
+        answer(nav, handle.cancel_goal_async())
+        return 'TIMEOUT'
+    return {GoalStatus.STATUS_SUCCEEDED: 'SUCCEEDED',
+            GoalStatus.STATUS_ABORTED: 'FAILED',
+            GoalStatus.STATUS_CANCELED: 'CANCELED'}.get(result.status, 'UNKNOWN')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--slam', action='store_true',
@@ -103,7 +155,7 @@ def main():
     args = parser.parse_args()
 
     # Last resort: end the process instead of waiting forever
-    signal.alarm(2 * STARTUP_S + len(GOALS) * (TIMEOUT_S + 30))
+    signal.alarm(2 * STARTUP_S + len(GOALS) * (TIMEOUT_S + 90))
 
     rclpy.init()
     nav = BasicNavigator()
@@ -120,19 +172,14 @@ def main():
     failed = 0
     for x, y in GOALS:
         begin = time.monotonic()
-        nav.goToPose(pose(nav, x - origin[0], y - origin[1]))
-        while not nav.isTaskComplete():
-            if time.monotonic() - begin > TIMEOUT_S:
-                nav.cancelTask()
-                break
-        result = nav.getResult()
+        result = drive(nav, x - origin[0], y - origin[1])
         real = real_position()
         error = math.dist(real, (x, y))
-        ok = result == TaskResult.SUCCEEDED and error <= TOLERANCE_M
+        ok = result == 'SUCCEEDED' and error <= TOLERANCE_M
         failed += not ok
         print(f'{"OK" if ok else "NG"} goal=({x:.2f}, {y:.2f}) '
               f'real=({real[0]:.2f}, {real[1]:.2f}) error={error:.2f}m '
-              f'time={time.monotonic() - begin:.0f}s nav2={result.name}', flush=True)
+              f'time={time.monotonic() - begin:.0f}s nav2={result}', flush=True)
     rclpy.shutdown()
     return 1 if failed else 0
 
