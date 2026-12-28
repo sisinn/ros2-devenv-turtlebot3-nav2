@@ -80,15 +80,33 @@ def wait_active(node, activate=False):
     sys.exit(f'{node} did not become active')
 
 
-def set_initial_pose(nav):
+def connect():
+    """Return a new node for talking to Nav2 that follows the simulated time.
+
+    What connects while Nav2 is starting can stay cut off for good. So this is
+    called late, and called again when nothing comes back.
+    """
+    nav = BasicNavigator()
+    nav.set_parameters([rclpy.parameter.Parameter('use_sim_time', value=True)])
+    begin = time.monotonic()
+    while nav.get_clock().now().nanoseconds == 0 and time.monotonic() - begin < ANSWER_S:
+        rclpy.spin_once(nav, timeout_sec=0.2)
+    return nav
+
+
+def localize():
     """Tell AMCL where the robot starts, until it answers with a position."""
-    for _ in range(30):
-        nav.setInitialPose(pose(nav, *START))
-        begin = time.monotonic()
-        while time.monotonic() - begin < 1:
-            rclpy.spin_once(nav, timeout_sec=0.2)
-            if nav.initial_pose_received:
-                return
+    for attempt in range(1, ATTEMPTS + 1):
+        nav = connect()
+        for _ in range(10):
+            nav.setInitialPose(pose(nav, *START))
+            begin = time.monotonic()
+            while time.monotonic() - begin < 1:
+                rclpy.spin_once(nav, timeout_sec=0.2)
+                if nav.initial_pose_received:
+                    return nav
+        print(f'no answer from AMCL, attempt {attempt} of {ATTEMPTS}', flush=True)
+        nav.destroy_node()
     sys.exit('AMCL did not accept the initial pose')
 
 
@@ -111,9 +129,9 @@ def answer(nav, future, timeout=ANSWER_S):
 def send_goal(nav, x, y):
     """Send a goal until Nav2 accepts it. Return its handle, or None.
 
-    A client that connects while Nav2 is starting can stay without answers for
-    good. Sending again does not help, but a new client does, so every attempt
-    uses its own. If Nav2 did get the earlier goal, the new one replaces it.
+    A client can stay without answers for good, see connect(). Sending again
+    does not help, but a new client does, so every attempt uses its own. If Nav2
+    did get the earlier goal, the new one replaces it.
     """
     for attempt in range(1, ATTEMPTS + 1):
         client = ActionClient(nav, NavigateToPose, 'navigate_to_pose')
@@ -155,19 +173,20 @@ def main():
     args = parser.parse_args()
 
     # Last resort: end the process instead of waiting forever
-    signal.alarm(2 * STARTUP_S + len(GOALS) * (TIMEOUT_S + 90))
+    signal.alarm(2 * STARTUP_S + ATTEMPTS * (ANSWER_S + 10) + len(GOALS) * (TIMEOUT_S + 90))
 
     rclpy.init()
-    nav = BasicNavigator()
-    nav.set_parameters([rclpy.parameter.Parameter('use_sim_time', value=True)])
     # SLAM starts its map at the robot, the finished map uses the world origin
     origin = START if args.slam else (0.0, 0.0)
     if args.slam:
         wait_active('/slam_toolbox', activate=True)
+        wait_active('/bt_navigator')
+        nav = connect()
     else:
+        # Nav2 finishes starting only when it knows the position
         wait_active('/amcl')
-        set_initial_pose(nav)
-    wait_active('/bt_navigator')
+        nav = localize()
+        wait_active('/bt_navigator')
 
     failed = 0
     for x, y in GOALS:
