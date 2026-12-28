@@ -11,12 +11,15 @@ services:
     image: ros-tb3-nav2:lyrical
     build:
       context: .
+    environment:
+      # Compile jobs of each of the 4 packages that colcon builds at a time
+      MAKEFLAGS: ${ROS_MAKEFLAGS:--j4}
     volumes:
-      # There is nothing to build, so the workspace is this folder
+      # Created by setup.sh
       - type: bind
-        source: .
+        source: ${ROS_WS:-../ros_ws}
         target: /ws
-        read_only: true
+        bind: {create_host_path: false}
 
 volumes:
   home:

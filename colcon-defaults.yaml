@@ -1,0 +1,17 @@
+# Defaults for colcon in the container. Options on the command line win.
+build:
+  # Changes to Python and launch files work without a new build
+  symlink-install: true
+  # Together with MAKEFLAGS in compose.yaml, this limits memory and CPU
+  parallel-workers: 4
+  # Tests of Nav2 as a whole, which need more packages than the image has
+  packages-skip: [nav2_system_tests]
+  cmake-args:
+    # Fast enough to drive, and gdb can still show the source
+    - -DCMAKE_BUILD_TYPE=RelWithDebInfo
+    # slam_toolbox always builds as Release, so give that debug symbols too
+    - "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -g"
+    - -DBUILD_TESTING=OFF
+test:
+  packages-skip: [nav2_system_tests]
+  return-code-on-test-failure: true
