@@ -96,7 +96,7 @@ docker compose exec dev ros-env tb3-joy
 - 自律走行の途中でも割り込める。手を離すと、自律走行に戻る。
 - **手動のときは、障害物の手前で止まらない。** Nav2の衝突防止は、自律走行だけに効く。
 - 操作の途中で `tb3-joy` が強制終了したり、信号が途切れたりすると、走り続けることがある。`tb3-joy` を起動し直し、キーを一度押して離すと止まる。
-- Nav2を使わない構成では、ロボットやシミュレーションを起動したうえで `joy_launch.py` を起動する。操作は同じである。実機では `use_sim_time:=False` を付ける。
+- Nav2を使わない構成では、ロボットやシミュレーションを起動したうえで `joy_launch.py` を起動する。操作は同じである。指令には、標準でPCの時刻が付く。シミュレーションの時刻にそろえるときは、`joy_launch.py` に `use_sim_time:=True`、`tb3-joy` に `--use-sim-time` を付ける。
 
 ```bash
 docker compose exec dev ros-env ros2 launch /usr/local/share/joy_launch.py

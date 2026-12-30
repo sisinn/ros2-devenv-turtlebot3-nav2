@@ -57,13 +57,13 @@ def joy_state(key):
     return axes, buttons
 
 
-def run_keyboard():
+def run_keyboard(use_sim_time):
     if not sys.stdin.isatty():
         sys.exit('the keyboard needs a terminal')
     # Ctrl+C must leave time to send the released state
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = rclpy.create_node('joy_keyboard', parameter_overrides=[
-        Parameter('use_sim_time', value=True)])
+        Parameter('use_sim_time', value=use_sim_time)])
     publisher = node.create_publisher(Joy, 'joy', 10)
 
     def publish(key):
@@ -102,14 +102,14 @@ def run_keyboard():
         rclpy.shutdown()
 
 
-def run_joypad(device):
+def run_joypad(device, use_sim_time):
     if not os.access(device, os.R_OK):
         sys.exit(f'no permission to read {device}, see JOY_GID in the README')
     print(f'joypad: {device}', flush=True)
     os.execvp('ros2', [
         'ros2', 'run', 'joy_linux', 'joy_linux_node', '--ros-args',
         '-p', f'dev:={device}', '-p', f'autorepeat_rate:={RATE_HZ}.0',
-        '-p', 'deadzone:=0.1', '-p', 'use_sim_time:=true'])
+        '-p', 'deadzone:=0.1', '-p', f'use_sim_time:={str(use_sim_time).lower()}'])
 
 
 def main():
@@ -117,11 +117,14 @@ def main():
     parser.add_argument('--device', default='/dev/input/js0')
     parser.add_argument('--keyboard', action='store_true',
                         help='use the keyboard even if there is a joypad')
+    parser.add_argument('--use-sim-time', action=argparse.BooleanOptionalAction,
+                        default=False,
+                        help='take the time from the simulation')
     args = parser.parse_args()
     if args.keyboard or not os.path.exists(args.device):
-        run_keyboard()
+        run_keyboard(args.use_sim_time)
     else:
-        run_joypad(args.device)
+        run_joypad(args.device, args.use_sim_time)
 
 
 if __name__ == '__main__':

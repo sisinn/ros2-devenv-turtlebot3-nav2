@@ -65,5 +65,5 @@ flowchart TD
 
 - Joypadの実物での確認。スティックとボタンの番号が違えば、`teleop.yaml` を直す
 - IncusからのJoypadの受け渡し
-- 実機で使うときは、`tb3-joy` の `use_sim_time` を切り替えられるようにする
+- 実機での確認。指令が途切れたときに、ロボット側で止まるかも確かめる
 - Nav2の `docking_server` と `following_server` は、`/cmd_vel` に直接送る。使うときは、この切り替えの対象にならない

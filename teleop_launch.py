@@ -38,5 +38,6 @@ def generate_launch_description():
                 os.path.join(bringup, 'launch', 'tb3_simulation_launch.py')),
             launch_arguments={'params_file': nav2_params}.items()),
         IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(os.path.join(HERE, 'joy_launch.py'))),
+            PythonLaunchDescriptionSource(os.path.join(HERE, 'joy_launch.py')),
+            launch_arguments={'use_sim_time': 'True'}.items()),
     ])

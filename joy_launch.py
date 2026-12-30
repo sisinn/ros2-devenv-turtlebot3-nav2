@@ -20,7 +20,8 @@ CONFIG = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'teleop.yaml'
 def generate_launch_description():
     parameters = [CONFIG, {'use_sim_time': LaunchConfiguration('use_sim_time')}]
     return LaunchDescription([
-        DeclareLaunchArgument('use_sim_time', default_value='True'),
+        DeclareLaunchArgument('use_sim_time', default_value='False',
+                              description='Take the time from the simulation'),
         Node(package='teleop_twist_joy', executable='teleop_node',
              name='teleop_twist_joy_node', output='screen', parameters=parameters,
              remappings=[('cmd_vel', 'cmd_vel_joy')]),
