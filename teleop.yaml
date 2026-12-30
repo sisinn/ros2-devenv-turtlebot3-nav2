@@ -1,0 +1,24 @@
+# Settings of joy_launch.py
+teleop_twist_joy_node:
+  ros__parameters:
+    publish_stamped_twist: true
+    # Nothing is sent unless one of these is held. 4 and 5 are LB and RB of an
+    # Xbox controller, L1 and R1 of a PlayStation one. tb3-joy uses the same.
+    require_enable_button: true
+    enable_button: 4
+    enable_turbo_button: 5
+    # Left stick
+    axis_linear: {x: 1}
+    axis_angular: {yaw: 0}
+    # The real Waffle drives at most 0.26 m/s and 1.82 rad/s
+    scale_linear: {x: 0.15}
+    scale_linear_turbo: {x: 0.26}
+    scale_angular: {yaw: 0.8}
+    scale_angular_turbo: {yaw: 1.5}
+
+twist_mux:
+  ros__parameters:
+    use_stamped: true
+    topics:
+      autonomous: {topic: cmd_vel_auto, timeout: 0.5, priority: 10}
+      joystick: {topic: cmd_vel_joy, timeout: 0.5, priority: 100}

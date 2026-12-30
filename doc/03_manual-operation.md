@@ -1,0 +1,69 @@
+# 03. 手動で操作する構成
+
+JoypadとキーボードでTurtleBot3を操作する構成と、その理由をまとめる。使い方は [README](../README.md) にある。
+
+- 時期：2026年12月
+- 状態：シミュレーションで確認した。Joypadの実物では確認していない
+
+---
+
+## 1. 構成
+
+```mermaid
+flowchart TD
+    pad["Joypad"] --> joy_linux["joy_linux"]
+    key["キーボード"] --> tb3_joy["tb3-joy"]
+    joy_linux -->|"/joy"| teleop
+    tb3_joy -->|"/joy"| teleop
+    subgraph joy_launch["joy_launch.py（Nav2は不要）"]
+        teleop["teleop_twist_joy"] -->|"cmd_vel_joy（優先）"| mux["twist_mux"]
+    end
+    nav2["Nav2（使う場合だけ）"] -.->|"cmd_vel_auto"| mux
+    mux -->|"/cmd_vel"| robot["Gazeboのロボット"]
+```
+
+- キーボードは、速度ではなくJoypadの状態（`/joy`）を送る。その先の処理は、Joypadと同じになる。
+- `twist_mux` は、Joypadの指令をNav2より優先する。Nav2がなければ、Joypadの指令だけを通す。
+- `teleop_launch.py` は、Nav2のシミュレーションと `joy_launch.py` をまとめて起動する。Nav2の最後の出力を、`/cmd_vel` から `cmd_vel_auto` に変える。
+
+---
+
+## 2. この構成にした理由
+
+| 決めたこと | 理由 |
+|---|---|
+| Joypadの部分を `joy_launch.py` に分け、Nav2のノードを使わない | Nav2を入れない構成でも、同じものを使うため |
+| 型は `TwistStamped` | Gazebo側は `Twist` を受け取らない |
+| Nav2は、パラメータの `cmd_vel_out_topic` だけを変える | 試した方法のうち、`SetRemap` で1つのノードだけを変えると、`global_costmap` に地図が届かず、自律走行が失敗した |
+| Joypadは `joy_linux` で読む | `/dev/input/js0` だけをコンテナに渡せばよい |
+
+**受け入れた制限**
+
+- **信号が途切れると、走り続けることがある。** Gazeboは最後の速度を保ち、`twist_mux` は入力が途切れると何も送らない。キーやボタンを離したときと、`Ctrl+C` で終えたときは、停止を送るので止まる。
+- **手動では、障害物の手前で止まらない。** Nav2の `collision_monitor` は、Nav2の指令だけを確かめる。
+
+**キーを離したことの検出**：端末からは、キーを離したことが分からない。文字が来なくなったら、離したとみなす。キーの繰り返しが始まるまでに時間がかかるため、1回目は0.6秒、その後は0.2秒待つ。軽く1回押すと、0.6秒ほど動く。同時に押した2つのキーは区別できないので、斜めには専用のキーを使う。
+
+---
+
+## 3. 確認した結果
+
+画面なしで、キーボードの入力は擬似端末から送った。上の4つは、Nav2がある場合とない場合の両方で確かめた。
+
+| 項目 | 結果 |
+|---|---|
+| 前後、旋回、斜め、Shift | 設定した速度になった |
+| キーを離す | 0.5秒後には止まっていた |
+| `Ctrl+C` | 止まった |
+| 操作の途中で `tb3-joy` を強制終了する | 走り続けた（受け入れた制限） |
+| 自律走行の途中で割り込む | 手動が優先され、離すと自律走行に戻って到着した |
+| `tb3-navigate --slam`、`tb3-navigate` | それぞれ3か所すべてに到着。ずれ0.08〜0.19m |
+
+---
+
+## 4. 残っていること
+
+- Joypadの実物での確認。スティックとボタンの番号が違えば、`teleop.yaml` を直す
+- IncusからのJoypadの受け渡し
+- 実機で使うときは、`tb3-joy` の `use_sim_time` を切り替えられるようにする
+- Nav2の `docking_server` と `following_server` は、`/cmd_vel` に直接送る。使うときは、この切り替えの対象にならない

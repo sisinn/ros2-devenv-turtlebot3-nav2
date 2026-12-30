@@ -2,3 +2,7 @@
 *
 !colcon-defaults.yaml
 !navigate.py
+!joy.py
+!joy_launch.py
+!teleop.yaml
+!teleop_launch.py

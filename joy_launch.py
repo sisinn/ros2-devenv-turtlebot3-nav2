@@ -1,0 +1,30 @@
+# Copyright 2026 sisinn
+# SPDX-License-Identifier: Apache-2.0
+"""Drive the robot with a joypad: turn /joy into /cmd_vel.
+
+Does not need Nav2. If something else drives the robot too, it sends to
+cmd_vel_auto, and the joypad takes over from it. tb3-joy provides /joy. The
+structure is drawn in doc/03_manual-operation.md.
+"""
+
+import os
+
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+CONFIG = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'teleop.yaml')
+
+
+def generate_launch_description():
+    parameters = [CONFIG, {'use_sim_time': LaunchConfiguration('use_sim_time')}]
+    return LaunchDescription([
+        DeclareLaunchArgument('use_sim_time', default_value='True'),
+        Node(package='teleop_twist_joy', executable='teleop_node',
+             name='teleop_twist_joy_node', output='screen', parameters=parameters,
+             remappings=[('cmd_vel', 'cmd_vel_joy')]),
+        Node(package='twist_mux', executable='twist_mux', name='twist_mux',
+             output='screen', parameters=parameters,
+             remappings=[('cmd_vel_out', 'cmd_vel')]),
+    ])

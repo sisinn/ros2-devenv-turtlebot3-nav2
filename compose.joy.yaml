@@ -1,0 +1,6 @@
+# Pass a joypad to the container. Only for when it is connected: without the
+# device, the container does not start.
+services:
+  dev:
+    devices: ["${JOY_DEVICE:-/dev/input/js0}:/dev/input/js0"]
+    group_add: ["${JOY_GID:?set JOY_GID in .env}"]
