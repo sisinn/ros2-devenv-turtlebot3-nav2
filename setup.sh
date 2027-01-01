@@ -11,8 +11,12 @@ if [ -z "${ROS_WS:-}" ] && [ -f .env ]; then
   ROS_WS="$(sed -n 's/^ROS_WS=//p' .env | tail -n 1)"
 fi
 ws="${ROS_WS:-../ros_ws}"
-# compose.yaml mounts src/tb3_operation and environment on these folders, which
-# stay empty here. Without them, Docker would create them as root.
-mkdir -p "$ws/src/bringup/tb3_operation" "$ws/src/environment"
+# compose.yaml mounts src/tb3_operation on this folder, which stays empty here.
+# Without it, Docker would create it as root.
+mkdir -p "$ws/src/bringup/tb3_operation"
+# Empty in workspaces from when environment was mounted too. vcs would skip it.
+if [ -d "$ws/src/environment" ]; then
+  rmdir --ignore-fail-on-non-empty "$ws/src/environment"
+fi
 # Repositories that are there already stay as they are
 uvx --from vcs2l vcs import --skip-existing --input ws.repos "$ws/src"

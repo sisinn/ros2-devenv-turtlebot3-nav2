@@ -1,10 +1,10 @@
 # ワールド、車体、センサーを加える手順
 
-このフォルダ（`environment/`）に新しい対象を加え、走らせて確かめるまでの手順をまとめる。
+[model-definition-turtlebot3-nav2](https://github.com/sisinn/model-definition-turtlebot3-nav2) に新しい対象を加え、走らせて確かめるまでの手順をまとめる。
 
 ```
-environment/
-  add-model.md          この手順書
+ros_ws/src/environment/    setup.sh が model-definition-turtlebot3-nav2 を取得した場所
+  add-model.md          この手順書と同じ内容
   body_model/
     tb3/                パッケージ tb3_body_model
       parts/            TurtleBot3の車体が共有する部品
@@ -22,7 +22,7 @@ environment/
 
 `tb3_operation` の起動ファイルは、引数 `world_model`、`body_model`、`sensor_model` で指定された名前のフォルダを探し、車体にセンサーを付けて1つのロボットにまとめる。
 
-フォルダの場所は、このフォルダから書く。表の中のファイル名は、作る対象のフォルダから書く。
+フォルダの場所は、`ros_ws/src/environment/` から書く。表の中のファイル名は、作る対象のフォルダから書く。
 
 | 加えたいもの | 読む章 |
 |---|---|
@@ -36,8 +36,8 @@ environment/
 ## 1. 共通の決まり
 
 - 対象の名前は、フォルダの名前で決まる。ほかのパッケージの対象とも重ならない名前にする。
-- ファイルは、PCのこのフォルダで編集する。コンテナの中では、`/ws/src/environment/` に見える。
-- コマンドは、リポジトリの一番上で `docker compose exec dev bash` を実行し、入ったコンテナの中で実行する。
+- ファイルは、PCの `ros_ws/src/environment/` で編集する。コンテナの中では、`/ws/src/environment/` に見える。
+- コマンドは、このリポジトリの一番上で `docker compose exec dev bash` を実行し、入ったコンテナの中で実行する。
 - **ファイルやフォルダを加えたら、ビルドし直す。** 中身を変えただけなら、起動し直すだけでよい。
 - **新しいパッケージを作ったときは、ビルドの後にコンテナの `bash` に入り直す。** 入り直すまで、新しいパッケージは見つからない。
 - 起動し直すときは、前の起動を `Ctrl+C` で止めてからにする。
@@ -274,7 +274,7 @@ LiDARの高さなどが変わるので、センサーの一式も作る（4章�
 
 - `CMakeLists.txt` の `ament_index_register_resource(…)` は、`body_model` か `sensor_model` のまま変えない。起動ファイルが、これを目印に探す。
 - 左右の車輪の差で曲がらない車体は、xacroの駆動のプラグインのほかに、`config/nav2.yaml` の `motion_model` と `robot_model_type` も変える。この環境では、まだ試していない。
-- アームを付けるときは、`gz_ros2_control` などを `Dockerfile` に加え、制御の設定を車体の `config/` に置く。これも、まだ試していない。
+- アームを付けるときは、`gz_ros2_control` などをこのリポジトリの `Dockerfile` に加え、制御の設定を車体の `config/` に置く。これも、まだ試していない。
 
 ---
 
@@ -322,7 +322,7 @@ ros2 run tb3_operation navigate.py                                              
 
 SLAMでは、端末1に `slam:=True`、端末2に `--slam` を加える。1回の成功は偶然のこともあるので、何回か走らせる。
 
-**5. 記録**：[README](../README.md) の「ワールド、車体、センサーを替える」の表に、名前を加える。
+**5. 記録**：[README](README.md) の「ワールド、車体、センサーを替える」の表と、`ros_ws/src/environment/README.md` の「入っているもの」の表に、名前を加える。加えた対象は、`ros_ws/src/environment/` の中でコミットする。
 
 ---
 

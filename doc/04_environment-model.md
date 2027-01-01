@@ -1,6 +1,6 @@
 # 04. ワールド、車体、センサーを入れ替える構成
 
-シミュレーションのワールド、ロボットの車体、センサーを、フォルダごとに入れ替える構成と、その理由をまとめる。使い方は [README](../README.md)、対象を加える手順は [add-model.md](../environment/add-model.md) にある。
+シミュレーションのワールド、ロボットの車体、センサーを、フォルダごとに入れ替える構成と、その理由をまとめる。使い方は [README](../README.md)、対象を加える手順は [add-model.md](../add-model.md) にある。
 
 - 時期：2027年1月
 - 状態：段階4まで終え、シミュレーションで確認した（4章）。Burgerで `depot` をSLAMで走ると、まれに失敗する（5章）
@@ -11,8 +11,10 @@
 
 車体とセンサーは機種ごと、ワールドは1つごとに、ROSパッケージを分ける。起動ファイルの引数で、対象のフォルダの名前を指定する。
 
+置き場所は、独立したリポジトリ [model-definition-turtlebot3-nav2](https://github.com/sisinn/model-definition-turtlebot3-nav2) である。`ws.repos` に書いてあり、`setup.sh` がワークスペースの `src/environment/` に取得する。2027年1月までは、このリポジトリの `environment/` にあった。
+
 ```
-environment/
+ros_ws/src/environment/
   body_model/
     tb3/                パッケージ tb3_body_model
       parts/            TurtleBot3の車体が共有する部品
@@ -114,7 +116,7 @@ flowchart LR
 | 1 | フォルダと引数を作り、起動ファイルを共通にする。形は `nav2_minimal_tb3_sim` のものを参照する（段階2で置き換えた） | 済み |
 | 2 | 車体とセンサーの形を分け、取り付け位置を校正ファイルにする | 済み |
 | 3 | 別のワールド（`depot`）と車体（TurtleBot3 Burger）を加え、片方ずつ入れ替えて走らせる | 済み |
-| 4 | 対象を加える手順書（[add-model.md](../environment/add-model.md)）を作る | 済み |
+| 4 | 対象を加える手順書（[add-model.md](../add-model.md)）を作る | 済み |
 
 **段階2で直したこと**
 
@@ -188,7 +190,7 @@ flowchart LR
 
 ### 段階4（2027年1月1日）
 
-[add-model.md](../environment/add-model.md) の手順どおりに、新しい対象を作って確かめた。作ったものは、リポジトリには入れていない。
+[add-model.md](../add-model.md) の手順どおりに、新しい対象を作って確かめた。作ったものは、リポジトリには入れていない。
 
 | 手順 | 結果 |
 |---|---|

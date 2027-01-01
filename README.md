@@ -21,7 +21,7 @@ Nav2、SLAM、ロボットのモデルは、直したり、機能やデバッグ
 └ ros_ws/
    ├ src/<役割>/<リポジトリ>/      場所は ws.repos で決まる
    ├ src/bringup/tb3_operation/    コンテナの中でだけ、このリポジトリの src/tb3_operation/ が見える
-   ├ src/environment/              同じく、このリポジトリの environment/ が見える
+   ├ src/environment/              ワールド、車体、センサーの定義（model-definition-turtlebot3-nav2）
    └ build/、install/、log/
 ```
 
@@ -84,7 +84,7 @@ docker compose down
 
 ## ワールド、車体、センサーを替える
 
-`environment/` の中のフォルダの名前を、起動ファイルの引数で指定する。省くと、次の値になる。
+ワールド、車体、センサーは、別のリポジトリ [model-definition-turtlebot3-nav2](https://github.com/sisinn/model-definition-turtlebot3-nav2) にあり、`setup.sh` が `ros_ws/src/environment/` に取得する。その中のフォルダの名前を、起動ファイルの引数で指定する。省くと、次の値になる。
 
 ```bash
 docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py \
@@ -111,18 +111,18 @@ docker compose exec dev ros-env ros2 run tb3_operation navigate.py --world-model
 ```
 
 - ワールドを替えたら、`navigate.py` にも `--world-model <名前>` を付ける。
-- センサーの取り付け位置は、`environment/sensor_model/tb3/<センサー>/config/calibration.yaml` にある。変えたら、起動し直す。
+- センサーの取り付け位置は、`ros_ws/src/environment/sensor_model/tb3/<センサー>/config/calibration.yaml` にある。変えたら、起動し直す。
 - カメラは、計算に時間がかかるので、標準では動かさない。`use_camera:=True` を付けると、深度の画像が `/camera/depth/image_raw` に出る。
 
-| フォルダ | パッケージ | 内容 |
+| `ros_ws/src/environment/` の中のフォルダ | パッケージ | 内容 |
 |---|---|---|
-| `environment/world_model/<ワールド>/` | `<ワールド>_world`。1つずつ分かれている | Gazeboのワールド、地図、開始位置、目的地 |
-| `environment/body_model/tb3/<車体>/` | `tb3_body_model` | 車体の形、駆動、手動の速度、Nav2に伝える半径と速度 |
-| `environment/sensor_model/tb3/<センサー>/` | `tb3_sensor_model` | センサーの形、取り付け位置、Nav2に伝える `scan` の設定 |
+| `world_model/<ワールド>/` | `<ワールド>_world`。1つずつ分かれている | Gazeboのワールド、地図、開始位置、目的地 |
+| `body_model/tb3/<車体>/` | `tb3_body_model` | 車体の形、駆動、手動の速度、Nav2に伝える半径と速度 |
+| `sensor_model/tb3/<センサー>/` | `tb3_sensor_model` | センサーの形、取り付け位置、Nav2に伝える `scan` の設定 |
 
 起動ファイルは、車体にセンサーを付けて1つのロボットにまとめ、GazeboとRVizの両方で使う。`tb3/parts/` には、TurtleBot3の車輪やLiDARなど、共通の部品がある。
 
-新しいワールド、車体、センサーを加える手順は [environment/add-model.md](environment/add-model.md) にある。
+新しいワールド、車体、センサーを加える手順は [add-model.md](add-model.md) にある。
 
 ## 手動で操作する
 
@@ -184,7 +184,7 @@ docker compose exec dev ros-env ros2 run tb3_operation joy.py
 docker compose exec dev ros-env ros2 launch tb3_operation joy_launch.py
 ```
 
-速度は `environment/body_model/tb3/<車体>/config/teleop.yaml`、ボタンの番号は `src/tb3_operation/config/teleop.yaml` にある。変えたら、起動し直す。
+速度は `ros_ws/src/environment/body_model/tb3/<車体>/config/teleop.yaml`、ボタンの番号は `src/tb3_operation/config/teleop.yaml` にある。変えたら、起動し直す。
 
 ## ソースを変える
 
@@ -195,7 +195,7 @@ colcon build --packages-select nav2_controller            # 変えたパッケ�
 colcon build --packages-above nav2_util                   # それを使うものもビルドする
 ```
 
-- このリポジトリの `src/tb3_operation/` と `environment/` も、コンテナの中では `/ws/src/bringup/tb3_operation/` と `/ws/src/environment/` にあり、同じようにビルドできる。PCでは `ros_ws` の側は空に見えるので、このリポジトリの側を編集する。
+- このリポジトリの `src/tb3_operation/` も、コンテナの中では `/ws/src/bringup/tb3_operation/` にあり、同じようにビルドできる。PCでは `ros_ws` の側は空に見えるので、このリポジトリの側を編集する。
 - Python、起動ファイル、設定（YAML）の変更は、ビルドし直さなくても反映される。ファイルを加えたときは、ビルドし直す。
 - ヘッダーやメッセージの定義を変えたときは、2つ目の方法を使う。
 - ビルドの後、シミュレーションを起動し直す。
@@ -217,7 +217,7 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 
 元に戻すときは、`colcon build --packages-select <パッケージ> --cmake-clean-cache` を実行する。
 
-**変更を残す**：`ros_ws` はGitで管理しない。変更を残すときは、元のリポジトリをGitHubでフォークしてブランチにpushし、`ws.repos` の `url` と `version` をそれに変える。
+**変更を残す**：`ros_ws` はGitで管理しない。変更を残すときは、元のリポジトリをGitHubでフォークしてブランチにpushし、`ws.repos` の `url` と `version` をそれに変える。`ros_ws/src/environment/` は自分たちのリポジトリなので、フォークせず、その中で `git switch main` を実行してから編集し、コミットしてpushする。新しいタグを付けたら、`ws.repos` の `version` をそれに変える。
 
 ## 内部ネットワークへの接続を止める
 
@@ -248,7 +248,7 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 | `setup.sh` | `ros_ws` を作り、`ws.repos` のリポジトリを取得する |
 | `Dockerfile` | 共通イメージに、ビルドと実行に必要なパッケージを加える |
 | `colcon-defaults.yaml` | `colcon` の標準の設定。イメージに入る |
-| `environment/` | ワールド、車体、センサーの設定。対象ごとにフォルダを分ける。加える手順は `add-model.md` にある |
+| `add-model.md` | ワールド、車体、センサーを加える手順 |
 | `src/tb3_operation/` | 走行と操作のためのROSパッケージ。ノードとtopicの図は [中のREADME](src/tb3_operation/README.md) にある。次の8行はその中のファイル |
 | `launch/simulation_launch.py` | 指定したワールド、車体、センサーでGazeboを起動する。`joy_launch.py` 以外の起動ファイルが使う |
 | `launch/nav2_launch.py` | シミュレーションとNav2をまとめて起動する |
@@ -261,14 +261,15 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 | `compose.joy.yaml` | Joypadをコンテナに渡す |
 | そのほかの `compose*.yaml` | 画面やGPUの設定を `ros2-devenv` から読み込む |
 
-目的地を変えるときは、`environment/world_model/<ワールド>/world.yaml` の `goals` を直し、実行し直す。
+目的地を変えるときは、`ros_ws/src/environment/world_model/<ワールド>/world.yaml` の `goals` を直し、実行し直す。
 
 ## この構成にした理由
 
-- **ソースからビルドするのは、3つのリポジトリだけ**：直したくなるNav2、SLAM、ロボットのモデルに絞り、ROS 2本体とGazeboはaptのものを使う。共通のイメージをそのまま使え、ビルドも短い。
+- **ほかから取得してソースからビルドするのは、3つのリポジトリだけ**：直したくなるNav2、SLAM、ロボットのモデルに絞り、ROS 2本体とGazeboはaptのものを使う。共通のイメージをそのまま使え、ビルドも短い。
 - **Nav2とSLAMは、aptでは入れない**：ビルドに失敗したときに、気付かずapt版で動くのを防ぐ。
 - **手動とNav2の指令は、`twist_mux` を通す**：2つの指令が混ざらない。どちらも途切れたら、速度0を送って止める。
 - **車体とセンサーを分け、取り付け位置はセンサー側に置く**：実機で校正した値を、1つのファイルで管理できる。
+- **ワールド、車体、センサーの定義は、別のリポジトリに置く**：この環境とは別に版を管理でき、ほかの環境からも使える。
 
 ## 分かっている問題
 
