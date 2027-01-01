@@ -135,6 +135,7 @@ docker compose exec dev ros-env ros2 run tb3_operation joy.py
 - `nav2_teleop_launch.py` では、自律走行の途中でも割り込める。手を離すと、自律走行に戻る。操作している間も `navigate.py` の制限時間（1か所90秒）は進み、過ぎるとその目的地は `TIMEOUT` になる。
 - **手動のときは、障害物の手前で止まらない。** Nav2の衝突防止は、自律走行だけに効く。
 - 操作の途中で `joy.py` が強制終了したり、信号が途切れたりすると、走り続けることがある。`joy.py` を起動し直し、キーを一度押して離すと止まる。
+- Joypadでは、ボタンを離してから `Ctrl+C` で `joy.py` を終える。押したまま終えると、走り続けるおそれがある。
 - 実機など、ロボットを別に起動してNav2なしで動かす構成では、`joy_launch.py` だけを起動する。操作は同じである。指令には、標準でPCの時刻が付く。シミュレーションの時刻にそろえるときは、`joy_launch.py` に `use_sim_time:=True`、`joy.py` に `--use-sim-time` を付ける。
 
 ```bash
@@ -189,7 +190,7 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 | `setup.sh` | `ros_ws` を作り、`ws.repos` のリポジトリを取得する |
 | `Dockerfile` | 共通イメージに、ビルドと実行に必要なパッケージを加える |
 | `colcon-defaults.yaml` | `colcon` の標準の設定。イメージに入る |
-| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。次の5行はその中のファイル |
+| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。ノードとtopicの図は [中のREADME](src/tb3_operation/README.md) にある。次の5行はその中のファイル |
 | `scripts/navigate.py` | 目的地を回り、結果を判定する |
 | `launch/joy_launch.py`、`config/teleop.yaml` | `/joy` をロボットの速度に変えるノードの起動と、その設定。Nav2は要らない |
 | `launch/manual_launch.py`、`config/manual.rviz` | Nav2なしのシミュレーションと `joy_launch.py` をまとめて起動する。RVizの表示の設定 |

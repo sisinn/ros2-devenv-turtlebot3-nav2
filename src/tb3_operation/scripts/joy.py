@@ -111,7 +111,8 @@ def run_keyboard(use_sim_time):
 
 def run_joypad(device, use_sim_time):
     if not os.access(device, os.R_OK):
-        sys.exit(f'no permission to read {device}, see JOY_GID in the README')
+        sys.exit(f'no permission to read {device}: join the group that owns it, '
+                 'or use --keyboard')
     print(f'joypad: {device}', flush=True)
     os.execvp('ros2', [
         'ros2', 'run', 'joy_linux', 'joy_linux_node', '--ros-args',

@@ -4,7 +4,7 @@
 
 Does not need Nav2. If something else drives the robot too, it sends to
 cmd_vel_auto, and the joypad takes over from it. joy.py provides /joy. The
-structure is drawn in doc/03_manual-operation.md.
+structure is drawn in README.md.
 """
 
 import os
