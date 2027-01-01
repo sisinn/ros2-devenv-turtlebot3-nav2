@@ -29,6 +29,13 @@ def include(package_share, file, **arguments):
         launch_arguments=arguments.items())
 
 
+def check(context):
+    """Stop before anything has started if the world cannot be used like this."""
+    world = environment.load_world(LaunchConfiguration('world_model').perform(context))
+    if not world['map'] and not IfCondition(LaunchConfiguration('slam')).evaluate(context):
+        raise ValueError('world.yaml names no map. Build one with slam:=True')
+
+
 def nav2(context):
     world = environment.load_world(LaunchConfiguration('world_model').perform(context))
 
@@ -73,6 +80,7 @@ def generate_launch_description():
             description='Parameters of Nav2, before the body and the sensors replace some'),
         DeclareLaunchArgument('cmd_vel_out_topic', default_value='cmd_vel',
                               description='Where Nav2 sends its speed'),
+        OpaqueFunction(function=check),
         include(operation, 'simulation_launch.py'),
         rviz,
         OpaqueFunction(function=nav2),

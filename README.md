@@ -110,13 +110,19 @@ docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py \
 docker compose exec dev ros-env ros2 run tb3_operation navigate.py --world-model depot
 ```
 
-- 車体やセンサーを加えるときは、`environment/body_model/tb3/` か `environment/sensor_model/tb3/` の中のフォルダをコピーして直し、`colcon build --packages-select tb3_body_model tb3_sensor_model` を実行する。
-- ワールドは、1つずつ別のパッケージである。加えるときは、`environment/world_model/` の中のフォルダをコピーし、`package.xml` と `CMakeLists.txt` のパッケージの名前を変える。`colcon build --packages-select depot_world` のように、必要なものだけをビルドできる。
 - ワールドを替えたら、`navigate.py` にも `--world-model <名前>` を付ける。
 - センサーの取り付け位置は、`environment/sensor_model/tb3/<センサー>/config/calibration.yaml` にある。変えたら、起動し直す。
 - カメラは、計算に時間がかかるので、標準では動かさない。`use_camera:=True` を付けると、深度の画像が `/camera/depth/image_raw` に出る。
 
-必要なファイルと今後の予定は、[doc/04_environment-model.md](doc/04_environment-model.md) にある。
+| フォルダ | パッケージ | 内容 |
+|---|---|---|
+| `environment/world_model/<ワールド>/` | `<ワールド>_world`。1つずつ分かれている | Gazeboのワールド、地図、開始位置、目的地 |
+| `environment/body_model/tb3/<車体>/` | `tb3_body_model` | 車体の形、駆動、手動の速度、Nav2に伝える半径と速度 |
+| `environment/sensor_model/tb3/<センサー>/` | `tb3_sensor_model` | センサーの形、取り付け位置、Nav2に伝える `scan` の設定 |
+
+起動ファイルは、車体にセンサーを付けて1つのロボットにまとめ、GazeboとRVizの両方で使う。`tb3/parts/` には、TurtleBot3の車輪やLiDARなど、共通の部品がある。
+
+新しいワールド、車体、センサーを加える手順は [environment/add-model.md](environment/add-model.md) にある。
 
 ## 手動で操作する
 
@@ -216,7 +222,23 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 ## 内部ネットワークへの接続を止める
 
 `.env` の `COMPOSE_FILE` に `compose.restricted.yaml` を加えると、コンテナからPCと内部ネットワークに接続できなくなる。
-コンテナを起動する前に、`ros2-devenv` の `doc/02_network-restriction.md` に従ってファイアウォールを有効にする。
+インターネットには接続できる。**この設定だけでは止まらない。** `ros2-devenv` にあるファイアウォールも、コンテナを起動する前に有効にする。nftablesを使うLinuxと、`sudo` の権限が要る。
+
+```bash
+docker compose down                                  # 動いていれば、先に止める
+../ros2-devenv/firewall/ros2-firewall.sh on
+docker compose up -d
+```
+
+止まっていることを確かめる。`<PCのアドレス>` は `ip addr` で調べる。`blocked` と出れば止まっている。PCでSSHのサーバが動いていないと、止まっていなくても `blocked` になるので、そのときは、動いているほかのサービスのポート番号を `22` の代わりに使う。
+
+```bash
+docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス>/22" 2>/dev/null && echo REACHED || echo blocked'
+```
+
+終わるときは、`docker compose down` の後に `../ros2-devenv/firewall/ros2-firewall.sh off` を実行する。PCを再起動したときも解除される。
+
+信用しきれないコードを動かすときは、`COMPOSE_FILE` から `compose.gui.yaml` も外す。画面に接続できるプログラムは、PCのほかのウィンドウを操作できるためである。
 
 ## ファイル
 
@@ -226,7 +248,7 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 | `setup.sh` | `ros_ws` を作り、`ws.repos` のリポジトリを取得する |
 | `Dockerfile` | 共通イメージに、ビルドと実行に必要なパッケージを加える |
 | `colcon-defaults.yaml` | `colcon` の標準の設定。イメージに入る |
-| `environment/` | ワールド、車体、センサーの設定。対象ごとにフォルダを分ける |
+| `environment/` | ワールド、車体、センサーの設定。対象ごとにフォルダを分ける。加える手順は `add-model.md` にある |
 | `src/tb3_operation/` | 走行と操作のためのROSパッケージ。ノードとtopicの図は [中のREADME](src/tb3_operation/README.md) にある。次の8行はその中のファイル |
 | `launch/simulation_launch.py` | 指定したワールド、車体、センサーでGazeboを起動する。`joy_launch.py` 以外の起動ファイルが使う |
 | `launch/nav2_launch.py` | シミュレーションとNav2をまとめて起動する |
@@ -241,7 +263,18 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 
 目的地を変えるときは、`environment/world_model/<ワールド>/world.yaml` の `goals` を直し、実行し直す。
 
-確認の結果と、見つかった問題は [doc/01_verification.md](doc/01_verification.md)、ソースからビルドする構成の理由は [doc/02_source-build-plan.md](doc/02_source-build-plan.md)、手動で操作する構成の理由は [doc/03_manual-operation.md](doc/03_manual-operation.md)、ワールドや車体を入れ替える構成の理由は [doc/04_environment-model.md](doc/04_environment-model.md) にある。
+## この構成にした理由
+
+- **ソースからビルドするのは、3つのリポジトリだけ**：直したくなるNav2、SLAM、ロボットのモデルに絞り、ROS 2本体とGazeboはaptのものを使う。共通のイメージをそのまま使え、ビルドも短い。
+- **Nav2とSLAMは、aptでは入れない**：ビルドに失敗したときに、気付かずapt版で動くのを防ぐ。
+- **手動とNav2の指令は、`twist_mux` を通す**：2つの指令が混ざらない。どちらも途切れたら、速度0を送って止める。
+- **車体とセンサーを分け、取り付け位置はセンサー側に置く**：実機で校正した値を、1つのファイルで管理できる。
+
+## 分かっている問題
+
+- Burgerで `depot` をSLAMで走ると、目的地に向かわずに失敗することがある（6回のうち1回）。経路の計画が `Failed to create a plan from potential` というエラーを繰り返す。原因は分かっていない。もう一度走らせる。
+- 起動の直後に、ノードの間の応答が失われることがある。`navigate.py` は、時間切れを設けて自動で送り直す。`did not become active` か `AMCL did not accept the initial pose` と表示して終わったときは、シミュレーションを起動し直す。
+- 実機、Joypadの実物、人や物が動く環境では、確かめていない。
 
 ## ライセンス
 

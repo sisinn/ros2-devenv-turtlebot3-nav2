@@ -64,6 +64,7 @@ def load_world(name):
     world = yaml.safe_load((folder / 'world.yaml').read_text())
     for key in ('map', 'graph'):
         world[key] = resolve(folder, world[key]) if world.get(key) else ''
+    world.setdefault('map_origin', [0.0, 0.0])
     world['model_paths'] = [resolve(folder, path) for path in world.get('model_paths', [])]
     return world
 

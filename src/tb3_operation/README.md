@@ -31,7 +31,41 @@ ros2 run tb3_operation navigate.py --slam
 
 `manual_launch.py` と `nav2_teleop_launch.py` は、中で `joy_launch.py` を起動する。
 
-ワールド、車体、センサーは、引数 `world_model`、`body_model`、`sensor_model` で指定する。`joy_launch.py` だけは、手動の速度のために `body_model` を受け取る。仕組みは、このリポジトリの `doc/04_environment-model.md` にある。
+## ワールド、車体、センサーの指定
+
+起動ファイルの引数で、名前を指定する。`joy_launch.py` は、手動の速度を決めるために `body_model` だけを受け取る。
+
+| 引数 | 標準の値 | 決まるもの |
+|---|---|---|
+| `world_model` | `tb3_sandbox` | Gazeboのワールド、地図、開始位置、目的地 |
+| `body_model` | `tb3_waffle` | 車体の形、駆動、手動の速度、Nav2に伝える半径と速度 |
+| `sensor_model` | `tb3_waffle_kit` | センサーの形と取り付け位置、Nav2に伝える `scan` の設定 |
+
+```bash
+ros2 launch tb3_operation nav2_launch.py world_model:=depot body_model:=tb3_burger sensor_model:=tb3_burger_kit
+ros2 run tb3_operation navigate.py --world-model depot
+```
+
+- 名前は、このパッケージではなく、`tb3_sandbox_world`、`tb3_body_model`、`tb3_sensor_model` などのパッケージの中にある、フォルダの名前である。ビルドされたパッケージから自動で探す。見つからなければ、使える名前を表示して終わる。
+- センサーは、車体に合うものを選ぶ。取り付け位置が、車体ごとに違うためである。
+- ワールドを替えたら、`navigate.py` にも `--world-model` で同じ名前を付ける。
+- `use_camera:=True` を付けると、センサーのカメラも動かす。計算に時間がかかるので、標準では動かさない。
+
+```mermaid
+flowchart LR
+    world["world_model"] -->|"ワールド、開始位置"| gazebo["Gazebo"]
+    body["body_model"] -->|"形、駆動"| robot["robot.urdf.xacro"]
+    sensor["sensor_model"] -->|"形、取り付け位置"| robot
+    robot --> gazebo
+    robot --> rsp["robot_state_publisher"]
+    world -->|"地図"| nav2["Nav2"]
+    body -->|"半径、速度"| nav2
+    sensor -->|"scanの設定"| nav2
+    body -->|"手動の速度"| joy["joy_launch.py"]
+    world -->|"開始位置、目的地"| navigate["navigate.py"]
+```
+
+Nav2の設定は、引数 `params_file` のファイルに、車体、センサーの順で値を上書きして作る。
 
 ## 手動とNav2の切り替え
 
