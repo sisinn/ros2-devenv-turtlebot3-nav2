@@ -116,6 +116,9 @@ docker compose exec dev ros-env ros2 run tb3_operation navigate.py --world-model
   - `/camera/color/image_raw`：カラー画像。Nav2は使わない
   - `/camera/depth/image_raw`：深度の画像
   - `/camera/depth/points`：点群
+- カメラの画角、解像度、更新の頻度は、`ros_ws/src/environment/sensor_model/tb3/tb3_waffle_kit/config/camera.yaml` で、カラーと深度を別々に変えられる。変えたら、起動し直す。深度の解像度を上げると、点群も大きくなり、計算と通信が増える。
+- カラーと深度は、実物と同じように、約1cm離れた位置から撮る。2つの画素は対応しないので、重ねるときは、TFと `camera_info` で位置を合わせる。
+- 自分のノードで画像を受け取るときは、QoSを `reliable` にする。`best effort` だと、大きな画像は一部が届かない。
 - Nav2は、カメラの点群も使って障害物を避ける。LiDARは床から約13cmの高さしか見ないので、**それより低い物は、`use_camera:=True` を付けないと避けられない。** カメラを付けても、高さ5cm未満の物は床とみなす。衝突防止（`collision_monitor`）は、LiDARだけを使う。
 
 | `ros_ws/src/environment/` の中のフォルダ | パッケージ | 内容 |
@@ -279,7 +282,7 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 ## 分かっている問題
 
 - Burgerで `depot` をSLAMで走ると、目的地に向かわずに失敗することがある（6回のうち1回）。経路の計画が `Failed to create a plan from potential` というエラーを繰り返す。原因は分かっていない。もう一度走らせる。
-- `use_camera:=True` で低い箱を避けて走ると、箱を避けた後、柱の間で向きを変えるところで止まり、その目的地が `FAILED` になることがある（17回のうち2回）。箱にはぶつかっていない。原因は分かっていない。
+- `use_camera:=True` で低い箱を避けて走ると、箱を避けた後、柱の間で向きを変えるところで止まり、その目的地が `FAILED` になることがある（22回のうち3回）。箱にはぶつかっていない。原因は分かっていない。
 - 起動の直後に、ノードの間の応答が失われることがある。`navigate.py` は、時間切れを設けて自動で送り直す。`did not become active` か `AMCL did not accept the initial pose` と表示して終わったときは、シミュレーションを起動し直す。
 - 実機、Joypadの実物、人や物が動く環境では、確かめていない。
 
