@@ -1,0 +1,35 @@
+# What RViz shows of the camera. With use_camera:=True, tb3_operation/rviz.py adds
+# this to the view of manual_launch.py or nav2_launch.py.
+Displays:
+  - Class: rviz_default_plugins/Image
+    Name: Camera color
+    Enabled: true
+    Topic:
+      Value: /camera/color/image_raw
+      Reliability Policy: Reliable
+  - Class: rviz_default_plugins/Image
+    Name: Camera depth
+    Enabled: true
+    # Black is near, white is far [m]. 5 m is as far as the camera sees.
+    Normalize Range: false
+    Min Value: 0
+    Max Value: 5
+    Topic:
+      Value: /camera/depth/image_raw
+      Reliability Policy: Reliable
+  - Class: rviz_default_plugins/PointCloud2
+    Name: Camera points
+    Enabled: true
+    Color Transformer: RGB8
+    Position Transformer: XYZ
+    Style: Points
+    Size (Pixels): 2
+    Topic:
+      Value: /camera/depth/points
+      # Hardly any of these large messages arrive otherwise
+      Reliability Policy: Reliable
+# Where the panels are in the view of Nav2. In its own layout, there is no room for
+# the images. To change it, arrange the panels in RViz, save the view as a new file
+# and copy this line from there.
+Window Geometry:
+  QMainWindow State: "000000ff00000000fd0000000200000000000001590000036cfc0200000004fb0000001200530065006c0065006300740069006f006e0000000000ffffffff0000001000fffffffb0000001e0054006f006f006c002000500072006f00700065007200740069006500730000000000ffffffff0000001000fffffffb000000100044006900730070006c0061007900730100000011000000cd0000001000fffffffb00000018004e0061007600690067006100740069006f006e0020003201000000e4000002990000001000ffffff00000001000001680000036cfc0200000003fb0000001800430061006d00650072006100200063006f006c006f00720100000011000001120000001000fffffffb0000001800430061006d0065007200610020006400650070007400680100000129000001130000001000fffffffc000002420000013b0000002a01000019fa000000000200000003fb0000000a005600690065007700730100000000ffffffff0000001000fffffffb0000000e0044006f0063006b0069006e00670100000000ffffffff0000001000fffffffb0000001000530065006c006500630074006f00720100000000ffffffff0000001000ffffff0000037d0000036c00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000"
