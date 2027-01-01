@@ -49,7 +49,7 @@ ros2 run tb3_operation navigate.py --world-model depot
 - 名前は、このパッケージではなく、`tb3_sandbox_world`、`tb3_body_model`、`tb3_sensor_model` などのパッケージの中にある、フォルダの名前である。ビルドされたパッケージから自動で探す。見つからなければ、使える名前を表示して終わる。
 - センサーは、車体に合うものを選ぶ。取り付け位置が、車体ごとに違うためである。
 - ワールドを替えたら、`navigate.py` にも `--world-model` で同じ名前を付ける。
-- `use_camera:=True` を付けると、センサーのカメラも動かす。計算に時間がかかるので、標準では動かさない。
+- `use_camera:=True` を付けると、センサーのカメラも動かす。Nav2は、その点群も使って障害物を避ける。標準では動かさない。
 
 ```mermaid
 flowchart LR

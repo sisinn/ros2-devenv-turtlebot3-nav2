@@ -254,6 +254,13 @@ LiDARの高さなどが変わるので、センサーの一式も作る（4章�
 
 カメラのように計算の重いセンサーは、`r200.urdf.xacro` のように `$(arg use_camera)` で囲む。
 
+**深度カメラの点群をNav2に使わせるとき**は、`tb3_waffle_kit` の設定をコピーし、次に気を付ける。
+
+- Gazeboの点群は、xが前を向く。`<frame_id>` の光学フレーム（zが前）とは合わないので、`bridge.yaml` の `frame_id` で、xが前を向くリンクに変える。合わないと、障害物が違う場所に現れる。
+- `nav2.yaml` の `qos_overrides` を残す。ないと、大きな点群はNav2にほとんど届かず、エラーも出ない。topicの名前を変えたら、ここも変える。
+- `min_obstacle_height` は、床を障害物と間違えない高さにする。
+- global costmapでは、LiDARと別の層（`camera_layer`）にする。同じ層だと、低い物の上を通るLiDARが、カメラの見つけた物を消す。
+
 ---
 
 ## 5. TurtleBot3以外の機種を加える
