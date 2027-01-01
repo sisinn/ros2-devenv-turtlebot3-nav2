@@ -5,7 +5,7 @@ repositories:
   environment:
     type: git
     url: https://github.com/sisinn/model-definition-turtlebot3-nav2.git
-    version: 0.0.4
+    version: 0.0.5
   localization/slam_toolbox:
     type: git
     url: https://github.com/SteveMacenski/slam_toolbox.git

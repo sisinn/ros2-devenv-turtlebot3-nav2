@@ -146,6 +146,8 @@ ros_ws/src/environment/    setup.sh が model-definition-turtlebot3-nav2 を取�
 ```yaml
 # x and y in the world [m]. The robot starts facing along x.
 start: [-2.0, -1.5]
+# min x, min y, max x, max y in the world [m]: the outer walls and about 1 m more
+bounds: [-5.0, -4.0, 5.0, 4.0]
 # For navigate.py
 goals:
   - [2.0, -1.5]
@@ -156,6 +158,7 @@ goals:
 | 項目 | 内容 |
 |---|---|
 | `start` | 開始位置。ロボットは、x軸の正の向きで始まる |
+| `bounds` | 走る範囲。外側の壁より1mほど広くする。SLAMで、経路を計画する地図の大きさになる。この外には行けない。省くと、SLAMの地図が広がるたびに、カメラだけに見える低い障害物を忘れる |
 | `goals` | `navigate.py` の目的地。障害物から0.5m以上離す |
 | `map` | 地図。なければ、`slam:=True` でだけ動く |
 | `map_origin` | 地図の原点の、ワールドでの位置。省くと `[0.0, 0.0]` |
@@ -350,4 +353,5 @@ SLAMでは、端末1に `slam:=True`、端末2に `--slam` を加える。1回�
 | `Detected jump back in time` が続き、Nav2が落ちる | 前の起動が残り、シミュレーションが2つ動いている。`docker compose restart dev` で、すべて止める |
 | `Failed to make progress` で止まる | `inflation_radius`、`vx_std`、`vx_max`（3章） |
 | `nav2=SUCCEEDED` なのに、ずれが大きくて `NG` になる | `map_origin`（2.5節）。どの目的地でも同じ向きにずれるなら、これが原因である |
+| `world.yaml: … is outside of bounds` | `start` か `goals` が `bounds` の外にある（2.3節） |
 | `navigate.py` の目的地がおかしい | `--world-model` を付けたか |
