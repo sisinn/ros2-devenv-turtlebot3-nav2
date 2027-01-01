@@ -112,7 +112,8 @@ docker compose exec dev ros-env ros2 run tb3_operation navigate.py --world-model
 
 - ワールドを替えたら、`navigate.py` にも `--world-model <名前>` を付ける。
 - センサーの取り付け位置は、`ros_ws/src/environment/sensor_model/tb3/<センサー>/config/calibration.yaml` にある。変えたら、起動し直す。
-- カメラは、計算に時間がかかるので、標準では動かさない。`use_camera:=True` を付けると、深度の画像が `/camera/depth/image_raw` に出る。
+- カメラは、標準では動かさない。`use_camera:=True` を付けると、深度の画像が `/camera/depth/image_raw` に、点群が `/camera/depth/points` に出る。カメラがあるのは `tb3_waffle_kit` だけである。
+- Nav2は、カメラの点群も使って障害物を避ける。LiDARは床から約13cmの高さしか見ないので、**それより低い物は、`use_camera:=True` を付けないと避けられない。** カメラを付けても、高さ5cm未満の物は床とみなす。衝突防止（`collision_monitor`）は、LiDARだけを使う。
 
 | `ros_ws/src/environment/` の中のフォルダ | パッケージ | 内容 |
 |---|---|---|
