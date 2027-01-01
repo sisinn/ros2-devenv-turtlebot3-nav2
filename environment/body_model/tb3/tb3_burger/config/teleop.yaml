@@ -1,8 +1,0 @@
-# Speeds of manual operation. The buttons are in teleop.yaml of tb3_operation.
-teleop_twist_joy_node:
-  ros__parameters:
-    # The real Burger drives at most 0.22 m/s and 2.84 rad/s
-    scale_linear: {x: 0.15}
-    scale_linear_turbo: {x: 0.22}
-    scale_angular: {yaw: 0.8}
-    scale_angular_turbo: {yaw: 1.5}

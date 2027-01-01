@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Find the world, the body and the sensors that were chosen.
 
-Each is a folder in a package below environment/. The names of the folders are
-those of the launch arguments, whatever package they are in.
+Each is a folder in a package of model-definition-turtlebot3-nav2. The names of
+the folders are those of the launch arguments, whatever package they are in.
 """
 
 from pathlib import Path
@@ -82,7 +82,7 @@ def merge(base, changes):
 def argument(kind):
     """Return the launch argument that chooses a model."""
     return DeclareLaunchArgument(kind, default_value=DEFAULTS[kind],
-                                 description=f'Name of a folder below environment/{kind}')
+                                 description=f'Name of a folder below {kind}/')
 
 
 def chosen(context, kind):

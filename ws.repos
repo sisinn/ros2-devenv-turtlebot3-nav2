@@ -1,6 +1,11 @@
 # Every repository that is built from source, and its folder below ros_ws/src.
-# The versions are those of the apt packages that they replace.
+# The versions are those of the apt packages that they replace, except environment:
+# the worlds, bodies and sensors, which are our own.
 repositories:
+  environment:
+    type: git
+    url: https://github.com/sisinn/model-definition-turtlebot3-nav2.git
+    version: 0.0.1
   localization/slam_toolbox:
     type: git
     url: https://github.com/SteveMacenski/slam_toolbox.git

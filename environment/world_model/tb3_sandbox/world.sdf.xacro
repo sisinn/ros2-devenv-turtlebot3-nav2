@@ -1,5 +1,0 @@
-<?xml version="1.0"?>
-<!-- Square with pillars and a wall around it, from nav2_minimal_tb3_sim -->
-<sdf version="1.6" xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <xacro:include filename="$(find nav2_minimal_tb3_sim)/worlds/tb3_sandbox.sdf.xacro"/>
-</sdf>

@@ -50,7 +50,7 @@ Nav2、SLAM、TurtleBot3のモデルを、aptではなくソースコードか�
 
 ## 3. フォルダの構成
 
-`ros-sandbox-system` の `doc/development.md` に書かれた構成に従う。このリポジトリを、使うリポジトリの一覧と設計を持つ「システムリポジトリ」とし、ROSのパッケージは原則として入れない。例外は `tb3_operation`（この章の最後）と、ワールドや車体の設定を入れる `environment/`（[04](04_environment-model.md)）である。
+`ros-sandbox-system` の `doc/development.md` に書かれた構成に従う。このリポジトリを、使うリポジトリの一覧と設計を持つ「システムリポジトリ」とし、ROSのパッケージは原則として入れない。例外は `tb3_operation`（この章の最後）である。ワールドや車体の定義は、独立したリポジトリ `model-definition-turtlebot3-nav2` に置く（[04](04_environment-model.md)）。
 
 ```
 <作業フォルダ>/
@@ -60,6 +60,7 @@ Nav2、SLAM、TurtleBot3のモデルを、aptではなくソースコードか�
 └ ros_ws/
    ├ src/
    │  ├ bringup/tb3_operation/        上のパッケージを、コンテナの中でマウントする
+   │  ├ environment/                  model-definition-turtlebot3-nav2
    │  ├ localization/slam_toolbox/
    │  ├ planning/navigation2/
    │  └ simulation/nav2_minimal_turtlebot_simulation/

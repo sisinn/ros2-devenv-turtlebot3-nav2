@@ -1,6 +1,0 @@
-<?xml version="1.0"?>
-<!-- Warehouse of 30 m x 15 m, from nav2_minimal_tb4_sim. Gazebo downloads the
-     building (82 MB) from fuel.gazebosim.org when it is not there yet. -->
-<sdf version="1.6" xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <xacro:include filename="$(find nav2_minimal_tb4_sim)/worlds/depot.sdf"/>
-</sdf>

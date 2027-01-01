@@ -20,14 +20,10 @@ services:
         source: ${ROS_WS:-../ros_ws}
         target: /ws
         bind: {create_host_path: false}
-      # The packages of this repository, as some of the workspace
+      # The package of this repository, as one of the workspace
       - type: bind
         source: ./src/tb3_operation
         target: /ws/src/bringup/tb3_operation
-        bind: {create_host_path: false}
-      - type: bind
-        source: ./environment
-        target: /ws/src/environment
         bind: {create_host_path: false}
 
 volumes:
