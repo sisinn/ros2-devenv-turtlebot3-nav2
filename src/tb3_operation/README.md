@@ -65,7 +65,15 @@ flowchart LR
     world -->|"開始位置、目的地"| navigate["navigate.py"]
 ```
 
-Nav2の設定は、引数 `params_file` のファイルに、車体、センサーの順で値を上書きして作る。
+Nav2の設定は、引数 `params_file` のファイルに、このパッケージの `config/nav2.yaml`、車体、センサーの順で値を上書きして作る。
+`config/nav2.yaml` には、どのロボットにも共通の変更を書く。今は、次の2つを変えている。
+
+| 変更 | 理由 |
+|---|---|
+| 経路に沿うのをやめて、目的地へまっすぐ向かい始める距離を、1.4mから0.6mにする | 目的地の手前に急な曲がり角があると、障害物の方を向いたまま止まることがあった |
+| 経路の上でロボットの位置を探す範囲を、最初の1.5mから全体に広げる | 止まった後に同じ経路で走り直すとき、ロボットが経路の先の方にいると失敗した |
+
+`params_file` を指定しても、この2つの値は `config/nav2.yaml` のものになる。
 
 ## 手動とNav2の切り替え
 
@@ -187,6 +195,7 @@ ros2 launch tb3_operation joy_launch.py
 | `scripts/joy.py` | Joypadかキーボードの操作を `/joy` に送る |
 | `scripts/stop.py` | 速度0を送り続ける。ほかの指令が途切れたときに、ロボットを止めるため |
 | `scripts/navigate.py` | 目的地を回り、Gazebo上の実際の位置で判定する |
+| `config/nav2.yaml` | Nav2の標準の設定から、どのロボットにも共通で変える値 |
 | `config/teleop.yaml` | ボタンの番号、`twist_mux` の優先度と待ち時間 |
 | `tb3_operation/environment.py` | 引数で指定された対象のフォルダを探す |
 | `urdf/robot.urdf.xacro` | 車体にセンサーを付けて、1つのロボットにまとめる |
