@@ -20,5 +20,7 @@ twist_mux:
   ros__parameters:
     use_stamped: true
     topics:
+      # Zero all the time, from stop.py. Passes when the others fall silent.
+      stop: {topic: cmd_vel_stop, timeout: 0.5, priority: 1}
       autonomous: {topic: cmd_vel_auto, timeout: 0.5, priority: 10}
       joystick: {topic: cmd_vel_joy, timeout: 0.5, priority: 100}

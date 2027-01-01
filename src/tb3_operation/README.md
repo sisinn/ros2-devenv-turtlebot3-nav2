@@ -30,7 +30,7 @@ ros2 run tb3_operation navigate.py --slam
 
 ## 手動とNav2の切り替え
 
-`twist_mux` が、手動とNav2の指令のどちらか一方だけをロボットに送る。次の図は、`nav2_teleop_launch.py` を起動したときの、速度の指令の流れである。四角がノード、角の丸い枠がtopicを表す。
+`twist_mux` が、手動とNav2の指令のどちらか一方だけをロボットに送る。どちらも途切れたら、速度0を送って止める。次の図は、`nav2_teleop_launch.py` を起動したときの、速度の指令の流れである。四角がノード、角の丸い枠がtopicを表す。
 
 ```mermaid
 flowchart TD
@@ -53,7 +53,10 @@ flowchart TD
         teleop["teleop_twist_joy_node"]
         t_joy_vel(["/cmd_vel_joy<br>優先度 100"])
         mux["twist_mux"]
+        stop["cmd_vel_stop<br>stop.py"]
+        t_stop(["/cmd_vel_stop<br>優先度 1"])
         teleop --> t_joy_vel --> mux
+        stop --> t_stop --> mux
     end
     t_joy(["/joy"])
     t_auto(["/cmd_vel_auto<br>優先度 10"])
@@ -73,6 +76,7 @@ flowchart TD
 | `/joy` | `sensor_msgs/msg/Joy` | スティックとボタンの状態。キーボードのときも同じ形で送る |
 | `/cmd_vel_joy` | `geometry_msgs/msg/TwistStamped` | 手動の速度。LBかRBを押している間と、離したときの停止だけ |
 | `/cmd_vel_auto` | `geometry_msgs/msg/TwistStamped` | Nav2の速度。衝突防止を通った後のもの |
+| `/cmd_vel_stop` | `geometry_msgs/msg/TwistStamped` | 速度0。`stop.py` が常に10Hzで送る |
 | `/cmd_vel` | `geometry_msgs/msg/TwistStamped` | `twist_mux` が選んだ速度 |
 
 **切り替わり方**
@@ -83,16 +87,18 @@ flowchart TD
 |---|---|---|---|
 | 手動 | `/cmd_vel_joy` | 100 | 0.5秒 |
 | Nav2 | `/cmd_vel_auto` | 10 | 0.5秒 |
+| 停止 | `/cmd_vel_stop` | 1 | 0.5秒 |
 
 - 手動の指令が届いている間は、優先度の低いNav2の指令を通さない。
 - 手動の指令が0.5秒届かなければ、Nav2の指令に戻る。
+- 手動とNav2の指令が両方とも0.5秒届かなければ、速度0が通って止まる。
 - 手動の指令は、Nav2の `collision_monitor`（衝突防止）を通らない。
 
 Nav2の標準の構成では、`collision_monitor` が `/cmd_vel` に直接送る。`nav2_teleop_launch.py` は、パラメータの `cmd_vel_out_topic` で、送り先を `/cmd_vel_auto` に変えている。
 
-**Nav2なしの場合**：`manual_launch.py` では、図の「Nav2」の部分がない。`/cmd_vel_auto` に送るノードがないので、手動の指令だけが通る。
+**Nav2なしの場合**：`manual_launch.py` では、図の「Nav2」の部分がない。`/cmd_vel_auto` に送るノードがないので、手動の指令か、途切れたときの速度0が通る。
 
-**図に含めていないもの**：Nav2の `docking_server` と `following_server` は、`twist_mux` を通らず `/cmd_vel` に直接送る。ドッキングと追従の機能を使うときだけ動くもので、今は使っていない。
+**図に含めていないもの**：Nav2の `docking_server` と `following_server` は、`twist_mux` を通らず `/cmd_vel` に直接送る。ドッキングと追従の機能を使うときだけ動くもので、今は使っていない。使うときは、`stop.py` の速度0とぶつかるので、その指令も `twist_mux` に通す必要がある。
 
 ## 手動で操作する
 
@@ -124,8 +130,9 @@ ros2 launch tb3_operation joy_launch.py
 **制限**
 
 - **手動では、障害物の手前で止まらない。** Nav2の衝突防止は、自律走行の指令だけを確かめる。
-- **手動の信号が途切れると、走り続けることがある。** Gazeboは最後の速度を保ち、`twist_mux` は入力が途切れると何も送らない。`joy.py` が強制終了したときなどに起きる。`joy.py` を起動し直し、キーを一度押して離すと止まる。Joypadでは、LBを一度押して離す。
-- **Joypadでは、ボタンを離してから `Ctrl+C` で終える。** 押したまま終えると停止が送られず、走り続けるおそれがある。キーボードでは、`Ctrl+C` のときにも停止を送る。
+- **`twist_mux` か `stop.py` が落ちたときや、ロボットとの通信が切れたときは、走り続けることがある。** ロボットは最後の速度を保つ。`stop.py` は、落ちても1秒後に起動し直される。実機では、指令が途切れたら止まる仕組みが、ロボット側にも必要である。
+
+`joy.py` が強制終了したときや、Joypadのボタンを押したまま `Ctrl+C` で終えたときは、0.5秒ほどで止まる。
 
 **キーを離したことの検出**：端末からは、キーを離したことが分からない。文字が来なくなったら、離したとみなす。キーの繰り返しが始まるまでに時間がかかるため、1回目は0.6秒、その後は0.2秒待つ。軽く1回押すと、0.6秒ほど動く。同時に押した2つのキーは区別できないので、斜めには専用のキーを使う。
 
@@ -135,8 +142,9 @@ ros2 launch tb3_operation joy_launch.py
 |---|---|
 | `launch/manual_launch.py` | Nav2なしのシミュレーションと手動操作 |
 | `launch/nav2_teleop_launch.py` | Nav2のシミュレーションと手動操作 |
-| `launch/joy_launch.py` | `/joy` を速度に変えて、`twist_mux` に通す |
+| `launch/joy_launch.py` | `/joy` を速度に変えて、`twist_mux` に通す。`stop.py` も起動する |
 | `scripts/joy.py` | Joypadかキーボードの操作を `/joy` に送る |
+| `scripts/stop.py` | 速度0を送り続ける。ほかの指令が途切れたときに、ロボットを止めるため |
 | `scripts/navigate.py` | 目的地を回り、Gazebo上の実際の位置で判定する |
 | `config/teleop.yaml` | 速度、ボタンの番号、`twist_mux` の優先度と待ち時間 |
 | `config/manual.rviz` | `manual_launch.py` のRVizの表示 |

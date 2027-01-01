@@ -3,8 +3,9 @@
 """Drive the robot with a joypad: turn /joy into /cmd_vel.
 
 Does not need Nav2. If something else drives the robot too, it sends to
-cmd_vel_auto, and the joypad takes over from it. joy.py provides /joy. The
-structure is drawn in README.md.
+cmd_vel_auto, and the joypad takes over from it. joy.py provides /joy. If
+both fall silent, stop.py stops the robot. The structure is drawn in
+README.md.
 """
 
 import os
@@ -29,4 +30,7 @@ def generate_launch_description():
         Node(package='twist_mux', executable='twist_mux', name='twist_mux',
              output='screen', parameters=parameters,
              remappings=[('cmd_vel_out', 'cmd_vel')]),
+        # Without it, a robot whose input is lost would drive on
+        Node(package='tb3_operation', executable='stop.py', output='screen',
+             parameters=parameters, respawn=True, respawn_delay=1.0),
     ])

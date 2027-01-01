@@ -15,7 +15,8 @@
   <exec_depend>rclpy</exec_depend>
   <exec_depend>ros2launch</exec_depend>
 
-  <!-- joy.py and joy_launch.py -->
+  <!-- joy.py, stop.py and joy_launch.py -->
+  <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>joy_linux</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>teleop_twist_joy</exec_depend>
@@ -30,7 +31,6 @@
 
   <!-- navigate.py and nav2_teleop_launch.py -->
   <exec_depend>action_msgs</exec_depend>
-  <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>nav2_bringup</exec_depend>
   <exec_depend>nav2_common</exec_depend>
   <exec_depend>nav2_msgs</exec_depend>
