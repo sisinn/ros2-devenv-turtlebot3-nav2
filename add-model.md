@@ -241,6 +241,7 @@ LiDARの高さなどが変わるので、センサーの一式も作る（4章�
 | ファイル | 変えるところ |
 |---|---|
 | `config/calibration.yaml` | 取り付け位置。1段目は車体から一式まで、2段目は一式から各センサーまで |
+| `config/camera.yaml` | カメラの画角、解像度、更新の頻度、見える距離。`r200.urdf.xacro` を使う一式だけに要る |
 | `urdf/sensors.urdf.xacro` | 使うセンサーの一覧。`parts/` の部品を読み込んで並べる |
 | `config/bridge.yaml` | ROSに渡すtopic |
 | `config/nav2.yaml` | Nav2が使うセンサーと、その距離 |
@@ -259,6 +260,7 @@ LiDARの高さなどが変わるので、センサーの一式も作る（4章�
 - Gazeboの点群は、xが前を向く。`<frame_id>` の光学フレーム（zが前）とは合わないので、`bridge.yaml` の `frame_id` で、xが前を向くリンクに変える。合わないと、障害物が違う場所に現れる。
 - `nav2.yaml` の `qos_overrides` を残す。ないと、大きな点群はNav2にほとんど届かず、エラーも出ない。topicの名前を変えたら、ここも変える。
 - `min_obstacle_height` は、床を障害物と間違えない高さにする。
+- カラーと深度を別の位置から撮るために、`r200.urdf.xacro` ではセンサーを2つに分けている。
 - センサーの種類を `rgbd_camera` にすると、カラー画像、深度の画像、点群が1つのセンサーから出る。Gazeboのtopicは `<topic>` の下に `/image`、`/depth_image`、`/points`、`/camera_info` が付くので、`bridge.yaml` でROSの名前に変える。
 - global costmapでは、LiDARと別の層（`camera_layer`）にする。同じ層だと、低い物の上を通るLiDARが、カメラの見つけた物を消す。
 
