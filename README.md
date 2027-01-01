@@ -93,7 +93,8 @@ docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py \
 
 - 今あるのは、この3つだけである。加えるときは、フォルダをコピーして直し、`colcon build --packages-select world_model body_model sensor_model` を実行する。
 - ワールドを替えたら、`navigate.py` にも `--world-model <名前>` を付ける。
-- **センサーの形と位置は、まだ `body_model` に含まれている。** `sensor_model` で変わるのは、topicの一覧とNav2の設定だけである。
+- センサーの取り付け位置は、`environment/sensor_model/<センサー>/config/calibration.yaml` にある。変えたら、起動し直す。
+- カメラは、計算に時間がかかるので、標準では動かさない。`use_camera:=True` を付けると、深度の画像が `/camera/depth/image_raw` に出る。
 
 必要なファイルと今後の予定は、[doc/04_environment-model.md](doc/04_environment-model.md) にある。
 
@@ -131,7 +132,7 @@ docker compose exec dev ros-env ros2 launch tb3_operation manual_launch.py headl
 docker compose exec dev ros-env ros2 launch tb3_operation nav2_teleop_launch.py headless:=False slam:=True
 ```
 
-- `manual_launch.py` の引数は、`headless`、`use_rviz` と、ワールド、車体、センサーの指定だけである。画面なしで動かすときは `headless:=True use_rviz:=False` を付ける。地図は作らず、`navigate.py` も使えない。
+- `manual_launch.py` の引数は、`headless`、`use_rviz`、`use_camera` と、ワールド、車体、センサーの指定だけである。画面なしで動かすときは `headless:=True use_rviz:=False` を付ける。地図は作らず、`navigate.py` も使えない。
 - `nav2_teleop_launch.py` の引数は、`nav2_launch.py` と同じである。
 - `nav2_launch.py` のままでは、`joy.py` で操作しても無視される。エラーも出ない。
 - `nav2_launch.py` と `joy_launch.py` を別々に起動しない。Nav2と手動の指令が混ざり、動きが不安定になる。

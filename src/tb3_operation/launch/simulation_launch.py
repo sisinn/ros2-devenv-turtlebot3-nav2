@@ -8,6 +8,7 @@ Nothing drives the robot yet. manual_launch.py and nav2_launch.py include this.
 import os
 import tempfile
 
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (AppendEnvironmentVariable, DeclareLaunchArgument, ExecuteProcess,
                             OpaqueFunction, RegisterEventHandler)
@@ -34,6 +35,11 @@ def start(context):
     def expand(path, **arguments):
         return xacro.process_file(str(path), mappings=arguments).toxml()
 
+    camera = IfCondition(LaunchConfiguration('use_camera')).evaluate(context)
+    robot = expand(
+        os.path.join(get_package_share_directory('tb3_operation'), 'urdf', 'robot.urdf.xacro'),
+        body_model=body.name, sensor_model=sensor.name, use_camera=str(camera))
+
     # Gazebo takes a world only as a file. It is complete before Gazebo starts:
     # with an incomplete one, Gazebo would end at once.
     handle, world_sdf = tempfile.mkstemp(prefix='world_', suffix='.sdf')
@@ -52,7 +58,7 @@ def start(context):
         ExecuteProcess(cmd=['gz', 'sim', '-r', '-s', world_sdf], output='screen'),
         Node(package='ros_gz_sim', executable='create', output='screen',
              arguments=['-name', environment.ROBOT,
-                        '-string', expand(body / 'urdf' / 'body.sdf.xacro'),
+                        '-string', robot,
                         '-x', str(x), '-y', str(y), '-z', '0.01']),
         bridge('clock_bridge', arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock']),
         *(bridge(name, parameters=[{'config_file': str(folder / 'config' / 'bridge.yaml'),
@@ -60,8 +66,7 @@ def start(context):
           for name, folder in (('body_bridge', body), ('sensor_bridge', sensor))),
         Node(package='robot_state_publisher', executable='robot_state_publisher',
              output='screen',
-             parameters=[{'use_sim_time': True,
-                          'robot_description': expand(body / 'urdf' / 'body.urdf.xacro')}]),
+             parameters=[{'use_sim_time': True, 'robot_description': robot}]),
     ]
     if not headless:
         actions.append(ExecuteProcess(cmd=['gz', 'sim', '-g'], output='screen'))
@@ -73,5 +78,7 @@ def generate_launch_description():
         *map(environment.argument, environment.DEFAULTS),
         DeclareLaunchArgument('headless', default_value='True',
                               description='Do not show the window of Gazebo'),
+        DeclareLaunchArgument('use_camera', default_value='False',
+                              description='Simulate the camera of the sensor_model'),
         OpaqueFunction(function=start),
     ])

@@ -155,6 +155,7 @@ ros2 launch tb3_operation joy_launch.py
 | `scripts/navigate.py` | 目的地を回り、Gazebo上の実際の位置で判定する |
 | `config/teleop.yaml` | ボタンの番号、`twist_mux` の優先度と待ち時間 |
 | `tb3_operation/environment.py` | 引数で指定された対象のフォルダを探す |
+| `urdf/robot.urdf.xacro` | 車体にセンサーを付けて、1つのロボットにまとめる |
 | `config/manual.rviz` | `manual_launch.py` のRVizの表示 |
 
 `--symlink-install` を付けてビルドしていれば、どれも、変更は起動し直すだけで反映される。

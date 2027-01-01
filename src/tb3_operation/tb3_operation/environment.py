@@ -20,9 +20,10 @@ DEFAULTS = {
 # What a folder has to contain
 FILES = {
     'world_model': ['world.sdf.xacro', 'world.yaml'],
-    'body_model': ['urdf/body.urdf.xacro', 'urdf/body.sdf.xacro', 'config/bridge.yaml',
-                   'config/nav2.yaml', 'config/teleop.yaml'],
-    'sensor_model': ['config/bridge.yaml', 'config/nav2.yaml'],
+    'body_model': ['urdf/body.urdf.xacro', 'config/bridge.yaml', 'config/nav2.yaml',
+                   'config/teleop.yaml'],
+    'sensor_model': ['urdf/sensors.urdf.xacro', 'config/calibration.yaml',
+                     'config/bridge.yaml', 'config/nav2.yaml'],
 }
 # Name of the robot in Gazebo, whatever its body is
 ROBOT = 'robot'
