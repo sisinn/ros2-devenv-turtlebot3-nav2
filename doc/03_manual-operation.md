@@ -24,7 +24,8 @@ flowchart TD
 
 - キーボードは、速度ではなくJoypadの状態（`/joy`）を送る。その先の処理は、Joypadと同じになる。
 - `twist_mux` は、Joypadの指令をNav2より優先する。Nav2がなければ、Joypadの指令だけを通す。
-- `teleop_launch.py` は、Nav2のシミュレーションと `joy_launch.py` をまとめて起動する。Nav2の最後の出力を、`/cmd_vel` から `cmd_vel_auto` に変える。
+- `nav2_teleop_launch.py` は、Nav2のシミュレーションと `joy_launch.py` をまとめて起動する。Nav2の最後の出力を、`/cmd_vel` から `cmd_vel_auto` に変える。
+- `manual_launch.py` は、Nav2なしのシミュレーションと `joy_launch.py` をまとめて起動する。`tb3_simulation_launch.py` にはNav2を止める引数がないため、Gazeboとロボットを自分で起動する。
 
 ---
 
@@ -58,6 +59,7 @@ flowchart TD
 | 操作の途中で `joy.py` を強制終了する | 走り続けた（受け入れた制限） |
 | 自律走行の途中で割り込む | 手動が優先され、離すと自律走行に戻って到着した |
 | `navigate.py --slam`、`navigate.py` | それぞれ3か所すべてに到着。ずれ0.08〜0.19m |
+| `manual_launch.py`（画面なし3回、仮想の画面あり1回） | 画面なしでは、Nav2のノードがない状態で前進し、キーを離すと止まった。画面ありでは、GazeboとRVizにロボットとセンサーの値が表示された |
 
 ---
 

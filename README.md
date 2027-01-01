@@ -105,11 +105,20 @@ incus config device add <コンテナ名> joypad unix-char source=/dev/input/js0
 
 この場合は `JOY_DEVICE` を使えない。`js0` でないときは、上の `source` だけを変える。
 
-**起動と操作**：端末1では、上の `tb3_simulation_launch.py` の代わりに次を起動する。引数は同じものが使える。
+**起動と操作**：端末1では、上の `tb3_simulation_launch.py` の代わりに、次のどちらかを起動する。
 
 ```bash
-docker compose exec dev ros-env ros2 launch tb3_operation teleop_launch.py headless:=False slam:=True
+# 手動だけ（Nav2なし）
+docker compose exec dev ros-env ros2 launch tb3_operation manual_launch.py headless:=False
+
+# 自律走行に手動で割り込む（Nav2あり）
+docker compose exec dev ros-env ros2 launch tb3_operation nav2_teleop_launch.py headless:=False slam:=True
 ```
+
+- `manual_launch.py` の引数は、`headless` と `use_rviz` だけである。画面なしで動かすときは `headless:=True use_rviz:=False` を付ける。地図は作らず、`navigate.py` も使えない。
+- `nav2_teleop_launch.py` の引数は、`tb3_simulation_launch.py` と同じである。
+- `tb3_simulation_launch.py` のままでは、`joy.py` で操作しても無視される。エラーも出ない。
+- `tb3_simulation_launch.py` と `joy_launch.py` を別々に起動しない。Nav2と手動の指令が混ざり、動きが不安定になる。
 
 端末2で次を実行する。上の準備でコンテナに渡したJoypadがあればそれを、なければキーボードを使う。`--keyboard` を付けると、必ずキーボードを使う。
 
@@ -123,10 +132,10 @@ docker compose exec dev ros-env ros2 run tb3_operation joy.py
 | RB（R1）を押しながら左スティック | Shiftと一緒に押し続ける | 最大0.26m/s |
 | ボタンを離す | キーを離す。ほかのキーを押すと、すぐに止まる | 止まる |
 
-- 自律走行の途中でも割り込める。手を離すと、自律走行に戻る。
+- `nav2_teleop_launch.py` では、自律走行の途中でも割り込める。手を離すと、自律走行に戻る。操作している間も `navigate.py` の制限時間（1か所90秒）は進み、過ぎるとその目的地は `TIMEOUT` になる。
 - **手動のときは、障害物の手前で止まらない。** Nav2の衝突防止は、自律走行だけに効く。
 - 操作の途中で `joy.py` が強制終了したり、信号が途切れたりすると、走り続けることがある。`joy.py` を起動し直し、キーを一度押して離すと止まる。
-- Nav2を使わない構成では、ロボットやシミュレーションを起動したうえで `joy_launch.py` を起動する。操作は同じである。指令には、標準でPCの時刻が付く。シミュレーションの時刻にそろえるときは、`joy_launch.py` に `use_sim_time:=True`、`joy.py` に `--use-sim-time` を付ける。
+- 実機など、ロボットを別に起動してNav2なしで動かす構成では、`joy_launch.py` だけを起動する。操作は同じである。指令には、標準でPCの時刻が付く。シミュレーションの時刻にそろえるときは、`joy_launch.py` に `use_sim_time:=True`、`joy.py` に `--use-sim-time` を付ける。
 
 ```bash
 docker compose exec dev ros-env ros2 launch tb3_operation joy_launch.py
@@ -180,10 +189,11 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 | `setup.sh` | `ros_ws` を作り、`ws.repos` のリポジトリを取得する |
 | `Dockerfile` | 共通イメージに、ビルドと実行に必要なパッケージを加える |
 | `colcon-defaults.yaml` | `colcon` の標準の設定。イメージに入る |
-| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。次の4行はその中のファイル |
+| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。次の5行はその中のファイル |
 | `scripts/navigate.py` | 目的地を回り、結果を判定する |
 | `launch/joy_launch.py`、`config/teleop.yaml` | `/joy` をロボットの速度に変えるノードの起動と、その設定。Nav2は要らない |
-| `launch/teleop_launch.py` | Nav2のシミュレーションと `joy_launch.py` をまとめて起動する |
+| `launch/manual_launch.py`、`config/manual.rviz` | Nav2なしのシミュレーションと `joy_launch.py` をまとめて起動する。RVizの表示の設定 |
+| `launch/nav2_teleop_launch.py` | Nav2のシミュレーションと `joy_launch.py` をまとめて起動する |
 | `scripts/joy.py` | Joypadかキーボードの操作を `/joy` に送る |
 | `compose.joy.yaml` | Joypadをコンテナに渡す |
 | そのほかの `compose*.yaml` | 画面やGPUの設定を `ros2-devenv` から読み込む |
