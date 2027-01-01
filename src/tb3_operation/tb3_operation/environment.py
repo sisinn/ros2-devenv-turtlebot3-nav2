@@ -7,6 +7,7 @@ the folders are those of the launch arguments, whatever package they are in.
 """
 
 from copy import deepcopy
+from math import ceil
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
@@ -66,8 +67,32 @@ def load_world(name):
     for key in ('map', 'graph'):
         world[key] = resolve(folder, world[key]) if world.get(key) else ''
     world.setdefault('map_origin', [0.0, 0.0])
+    if world.get('bounds'):
+        left, bottom, right, top = world['bounds']
+        for x, y in (world['start'], *world['goals']):
+            if not (left < x < right and bottom < y < top):
+                raise ValueError(f'world.yaml: ({x}, {y}) is outside of bounds')
     world['model_paths'] = [resolve(folder, path) for path in world.get('model_paths', [])]
     return world
+
+
+def slam_costmap(world):
+    """Return the parameters that fix the size of the global costmap during SLAM.
+
+    By default it takes the size of the map, and forgets every obstacle when that
+    changes. The LiDAR soon sees its obstacles again. What only the camera sees
+    would stay forgotten until the robot faces it, and Nav2 would plan through it.
+    """
+    if not world.get('bounds'):
+        return {}
+    left, bottom, right, top = world['bounds']
+    # SLAM starts its map at the robot
+    x, y = world['start']
+    return {'global_costmap': {'global_costmap': {'ros__parameters': {
+        # Nav2 takes only whole meters for the size
+        'width': ceil(right - left), 'height': ceil(top - bottom),
+        'origin_x': float(left - x), 'origin_y': float(bottom - y),
+        'static_layer': {'resize_master': False}}}}}
 
 
 def merge(base, changes):

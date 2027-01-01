@@ -49,6 +49,8 @@ def nav2(context):
                    environment.chosen(context, 'sensor_model')):
         changes = folder / 'config' / 'nav2.yaml'
         environment.merge(params, yaml.safe_load(changes.read_text()) or {})
+    if IfCondition(LaunchConfiguration('slam')).evaluate(context):
+        environment.merge(params, environment.slam_costmap(world))
     # Only a parameter is changed. With SetRemap for a single node, the global
     # costmap no longer received the map.
     environment.merge(params, {'collision_monitor': {'ros__parameters': {
