@@ -7,6 +7,7 @@ that are set here. To take over by hand, use nav2_teleop_launch.py.
 """
 
 import os
+from pathlib import Path
 import tempfile
 
 from ament_index_python.packages import get_package_share_directory
@@ -40,11 +41,13 @@ def check(context):
 def nav2(context):
     world = environment.load_world(LaunchConfiguration('world_model').perform(context))
 
-    # The body and the sensors replace their part of the parameters
+    # First what is changed for every robot, then the part of the body and the sensors
     with open(LaunchConfiguration('params_file').perform(context)) as file:
         params = yaml.safe_load(file)
-    for kind in ('body_model', 'sensor_model'):
-        changes = environment.chosen(context, kind) / 'config' / 'nav2.yaml'
+    for folder in (Path(get_package_share_directory('tb3_operation')),
+                   environment.chosen(context, 'body_model'),
+                   environment.chosen(context, 'sensor_model')):
+        changes = folder / 'config' / 'nav2.yaml'
         environment.merge(params, yaml.safe_load(changes.read_text()) or {})
     # Only a parameter is changed. With SetRemap for a single node, the global
     # costmap no longer received the map.
@@ -84,7 +87,8 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'params_file',
             default_value=os.path.join(BRINGUP, 'params', 'nav2_params.yaml'),
-            description='Parameters of Nav2, before the body and the sensors replace some'),
+            description='Parameters of Nav2, before config/nav2.yaml, the body and '
+                        'the sensors replace some'),
         DeclareLaunchArgument('cmd_vel_out_topic', default_value='cmd_vel',
                               description='Where Nav2 sends its speed'),
         OpaqueFunction(function=check),
