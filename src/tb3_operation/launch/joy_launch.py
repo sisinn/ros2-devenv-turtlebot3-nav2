@@ -3,22 +3,23 @@
 """Drive the robot with a joypad: turn /joy into /cmd_vel.
 
 Does not need Nav2. If something else drives the robot too, it sends to
-cmd_vel_auto, and the joypad takes over from it. tb3-joy provides /joy. The
+cmd_vel_auto, and the joypad takes over from it. joy.py provides /joy. The
 structure is drawn in doc/03_manual-operation.md.
 """
 
 import os
 
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-CONFIG = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'teleop.yaml')
-
 
 def generate_launch_description():
-    parameters = [CONFIG, {'use_sim_time': LaunchConfiguration('use_sim_time')}]
+    config = os.path.join(
+        get_package_share_directory('tb3_operation'), 'config', 'teleop.yaml')
+    parameters = [config, {'use_sim_time': LaunchConfiguration('use_sim_time')}]
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='False',
                               description='Take the time from the simulation'),

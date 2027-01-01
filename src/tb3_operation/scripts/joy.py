@@ -10,6 +10,7 @@ everything behind /joy is the same in both cases.
 import argparse
 import os
 import select
+import signal
 import sys
 import termios
 import time
@@ -60,7 +61,15 @@ def joy_state(key):
 def run_keyboard(use_sim_time):
     if not sys.stdin.isatty():
         sys.exit('the keyboard needs a terminal')
-    # Ctrl+C must leave time to send the released state
+    # Ctrl+C must leave time to send the released state. It only sets a flag,
+    # because it arrives twice: "ros2 run" passes it on as well.
+    stop = False
+
+    def on_sigint(_signum, _frame):
+        nonlocal stop
+        stop = True
+
+    signal.signal(signal.SIGINT, on_sigint)
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = rclpy.create_node('joy_keyboard', parameter_overrides=[
         Parameter('use_sim_time', value=use_sim_time)])
@@ -79,7 +88,7 @@ def run_keyboard(use_sim_time):
     key, release_at = '', 0.0
     try:
         tty.setcbreak(stdin)
-        while True:
+        while not stop:
             begin = time.monotonic()
             rclpy.spin_once(node, timeout_sec=0)
             if select.select([stdin], [], [], 0)[0]:
@@ -93,8 +102,6 @@ def run_keyboard(use_sim_time):
                 key = ''
             publish(key)
             time.sleep(max(0.0, begin + 1 / RATE_HZ - time.monotonic()))
-    except KeyboardInterrupt:
-        pass
     finally:
         termios.tcsetattr(stdin, termios.TCSADRAIN, settings)
         publish('')

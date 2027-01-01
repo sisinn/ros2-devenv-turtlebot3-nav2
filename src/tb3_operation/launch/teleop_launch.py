@@ -15,11 +15,10 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from nav2_common.launch import RewrittenYaml
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-
 
 def generate_launch_description():
     bringup = get_package_share_directory('nav2_bringup')
+    operation = get_package_share_directory('tb3_operation')
     # Nav2 sends its speed to twist_mux instead of the robot. Only a parameter is
     # changed. With SetRemap for a single node, the global costmap no longer
     # received the map.
@@ -38,6 +37,7 @@ def generate_launch_description():
                 os.path.join(bringup, 'launch', 'tb3_simulation_launch.py')),
             launch_arguments={'params_file': nav2_params}.items()),
         IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(os.path.join(HERE, 'joy_launch.py')),
+            PythonLaunchDescriptionSource(
+                os.path.join(operation, 'launch', 'joy_launch.py')),
             launch_arguments={'use_sim_time': 'True'}.items()),
     ])

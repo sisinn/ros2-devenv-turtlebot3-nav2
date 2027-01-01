@@ -12,9 +12,9 @@ JoypadとキーボードでTurtleBot3を操作する構成と、その理由を�
 ```mermaid
 flowchart TD
     pad["Joypad"] --> joy_linux["joy_linux"]
-    key["キーボード"] --> tb3_joy["tb3-joy"]
+    key["キーボード"] --> joy_py["joy.py"]
     joy_linux -->|"/joy"| teleop
-    tb3_joy -->|"/joy"| teleop
+    joy_py -->|"/joy"| teleop
     subgraph joy_launch["joy_launch.py（Nav2は不要）"]
         teleop["teleop_twist_joy"] -->|"cmd_vel_joy（優先）"| mux["twist_mux"]
     end
@@ -55,15 +55,15 @@ flowchart TD
 | 前後、旋回、斜め、Shift | 設定した速度になった |
 | キーを離す | 0.5秒後には止まっていた |
 | `Ctrl+C` | 止まった |
-| 操作の途中で `tb3-joy` を強制終了する | 走り続けた（受け入れた制限） |
+| 操作の途中で `joy.py` を強制終了する | 走り続けた（受け入れた制限） |
 | 自律走行の途中で割り込む | 手動が優先され、離すと自律走行に戻って到着した |
-| `tb3-navigate --slam`、`tb3-navigate` | それぞれ3か所すべてに到着。ずれ0.08〜0.19m |
+| `navigate.py --slam`、`navigate.py` | それぞれ3か所すべてに到着。ずれ0.08〜0.19m |
 
 ---
 
 ## 4. 残っていること
 
-- Joypadの実物での確認。スティックとボタンの番号が違えば、`teleop.yaml` を直す
+- Joypadの実物での確認。スティックとボタンの番号が違えば、`src/tb3_operation/config/teleop.yaml` を直す
 - IncusからのJoypadの受け渡し
 - 実機での確認。指令が途切れたときに、ロボット側で止まるかも確かめる
 - Nav2の `docking_server` と `following_server` は、`/cmd_vel` に直接送る。使うときは、この切り替えの対象にならない

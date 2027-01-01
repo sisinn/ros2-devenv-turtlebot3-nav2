@@ -3,7 +3,7 @@ teleop_twist_joy_node:
   ros__parameters:
     publish_stamped_twist: true
     # Nothing is sent unless one of these is held. 4 and 5 are LB and RB of an
-    # Xbox controller, L1 and R1 of a PlayStation one. tb3-joy uses the same.
+    # Xbox controller, L1 and R1 of a PlayStation one. joy.py uses the same.
     require_enable_button: true
     enable_button: 4
     enable_turbo_button: 5

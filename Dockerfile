@@ -50,7 +50,3 @@ RUN apt-get update \
 COPY --chmod=644 colcon-defaults.yaml /usr/local/share/colcon-defaults.yaml
 ENV COLCON_DEFAULTS_FILE=/usr/local/share/colcon-defaults.yaml
 USER ubuntu
-
-COPY --chmod=755 navigate.py /usr/local/bin/tb3-navigate
-COPY --chmod=755 joy.py /usr/local/bin/tb3-joy
-COPY --chmod=644 joy_launch.py teleop_launch.py teleop.yaml /usr/local/share/
