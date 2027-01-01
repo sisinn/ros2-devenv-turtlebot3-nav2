@@ -6,6 +6,7 @@ Each is a folder in a package of model-definition-turtlebot3-nav2. The names of
 the folders are those of the launch arguments, whatever package they are in.
 """
 
+from copy import deepcopy
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
@@ -75,7 +76,9 @@ def merge(base, changes):
         if isinstance(value, dict) and isinstance(base.get(key), dict):
             merge(base[key], value)
         else:
-            base[key] = value
+            # A copy, because what YAML files share through an anchor would be
+            # written as an alias again, and ROS does not read aliases
+            base[key] = deepcopy(value)
     return base
 
 
