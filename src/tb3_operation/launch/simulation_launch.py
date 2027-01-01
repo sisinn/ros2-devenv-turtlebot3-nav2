@@ -1,0 +1,77 @@
+# Copyright 2027 sisinn
+# SPDX-License-Identifier: Apache-2.0
+"""Start Gazebo with the chosen world, body and sensors.
+
+Nothing drives the robot yet. manual_launch.py and nav2_launch.py include this.
+"""
+
+import os
+import tempfile
+
+from launch import LaunchDescription
+from launch.actions import (AppendEnvironmentVariable, DeclareLaunchArgument, ExecuteProcess,
+                            OpaqueFunction, RegisterEventHandler)
+from launch.conditions import IfCondition
+from launch.event_handlers import OnShutdown
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+from tb3_operation import environment
+import xacro
+
+
+def bridge(name, **settings):
+    return Node(package='ros_gz_bridge', executable='parameter_bridge', name=name,
+                output='screen', **settings)
+
+
+def start(context):
+    world_folder = environment.chosen(context, 'world_model')
+    body = environment.chosen(context, 'body_model')
+    sensor = environment.chosen(context, 'sensor_model')
+    world = environment.load_world(world_folder.name)
+    headless = IfCondition(LaunchConfiguration('headless')).evaluate(context)
+
+    def expand(path, **arguments):
+        return xacro.process_file(str(path), mappings=arguments).toxml()
+
+    # Gazebo takes a world only as a file. It is complete before Gazebo starts:
+    # with an incomplete one, Gazebo would end at once.
+    handle, world_sdf = tempfile.mkstemp(prefix='world_', suffix='.sdf')
+    with os.fdopen(handle, 'w') as file:
+        file.write(expand(world_folder / 'world.sdf.xacro', headless=str(headless)))
+
+    # For package://, Gazebo needs the folders that contain the packages
+    shares = [os.path.join(prefix, 'share')
+              for prefix in os.environ['AMENT_PREFIX_PATH'].split(os.pathsep)]
+    x, y = world['start']
+    actions = [
+        RegisterEventHandler(OnShutdown(
+            on_shutdown=[OpaqueFunction(function=lambda _: os.remove(world_sdf))])),
+        AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH',
+                                  os.pathsep.join(world['model_paths'] + shares)),
+        ExecuteProcess(cmd=['gz', 'sim', '-r', '-s', world_sdf], output='screen'),
+        Node(package='ros_gz_sim', executable='create', output='screen',
+             arguments=['-name', environment.ROBOT,
+                        '-string', expand(body / 'urdf' / 'body.sdf.xacro'),
+                        '-x', str(x), '-y', str(y), '-z', '0.01']),
+        bridge('clock_bridge', arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock']),
+        *(bridge(name, parameters=[{'config_file': str(folder / 'config' / 'bridge.yaml'),
+                                    'expand_gz_topic_names': True, 'use_sim_time': True}])
+          for name, folder in (('body_bridge', body), ('sensor_bridge', sensor))),
+        Node(package='robot_state_publisher', executable='robot_state_publisher',
+             output='screen',
+             parameters=[{'use_sim_time': True,
+                          'robot_description': expand(body / 'urdf' / 'body.urdf.xacro')}]),
+    ]
+    if not headless:
+        actions.append(ExecuteProcess(cmd=['gz', 'sim', '-g'], output='screen'))
+    return actions
+
+
+def generate_launch_description():
+    return LaunchDescription([
+        *map(environment.argument, environment.DEFAULTS),
+        DeclareLaunchArgument('headless', default_value='True',
+                              description='Do not show the window of Gazebo'),
+        OpaqueFunction(function=start),
+    ])

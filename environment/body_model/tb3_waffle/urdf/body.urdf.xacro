@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<!-- For TF and RViz. Still has the sensors: see doc/04_environment-model.md -->
+<robot name="turtlebot3_waffle" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find nav2_minimal_tb3_sim)/urdf/turtlebot3_waffle.urdf"/>
+</robot>

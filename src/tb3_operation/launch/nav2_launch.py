@@ -1,0 +1,79 @@
+# Copyright 2027 sisinn
+# SPDX-License-Identifier: Apache-2.0
+"""Start the simulation with the chosen world, body and sensors, and Nav2.
+
+The arguments of bringup_launch.py of nav2_bringup work too, except for those
+that are set here. To take over by hand, use nav2_teleop_launch.py.
+"""
+
+import os
+import tempfile
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction,
+                            RegisterEventHandler)
+from launch.conditions import IfCondition
+from launch.event_handlers import OnShutdown
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+from tb3_operation import environment
+import yaml
+
+BRINGUP = get_package_share_directory('nav2_bringup')
+
+
+def include(package_share, file, **arguments):
+    return IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(package_share, 'launch', file)),
+        launch_arguments=arguments.items())
+
+
+def nav2(context):
+    world = environment.load_world(LaunchConfiguration('world_model').perform(context))
+
+    # The body and the sensors replace their part of the parameters
+    with open(LaunchConfiguration('params_file').perform(context)) as file:
+        params = yaml.safe_load(file)
+    for kind in ('body_model', 'sensor_model'):
+        changes = environment.chosen(context, kind) / 'config' / 'nav2.yaml'
+        environment.merge(params, yaml.safe_load(changes.read_text()) or {})
+    # Only a parameter is changed. With SetRemap for a single node, the global
+    # costmap no longer received the map.
+    environment.merge(params, {'collision_monitor': {'ros__parameters': {
+        'cmd_vel_out_topic': LaunchConfiguration('cmd_vel_out_topic').perform(context)}}})
+    handle, params_file = tempfile.mkstemp(prefix='nav2_', suffix='.yaml')
+    with os.fdopen(handle, 'w') as file:
+        yaml.safe_dump(params, file)
+
+    return [
+        RegisterEventHandler(OnShutdown(
+            on_shutdown=[OpaqueFunction(function=lambda _: os.remove(params_file))])),
+        include(BRINGUP, 'bringup_launch.py', use_sim_time='True', params_file=params_file,
+                map=world['map'], graph=world['graph'],
+                use_keepout_zones='False', use_speed_zones='False'),
+    ]
+
+
+def generate_launch_description():
+    operation = get_package_share_directory('tb3_operation')
+    rviz = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(BRINGUP, 'launch', 'rviz_launch.py')),
+        launch_arguments={'use_sim_time': 'True'}.items(),
+        condition=IfCondition(LaunchConfiguration('use_rviz')))
+    return LaunchDescription([
+        *map(environment.argument, environment.DEFAULTS),
+        DeclareLaunchArgument('slam', default_value='False',
+                              description='Build the map while driving'),
+        DeclareLaunchArgument('use_rviz', default_value='True',
+                              description='Show the robot and the map in RViz'),
+        DeclareLaunchArgument(
+            'params_file',
+            default_value=os.path.join(BRINGUP, 'params', 'nav2_params.yaml'),
+            description='Parameters of Nav2, before the body and the sensors replace some'),
+        DeclareLaunchArgument('cmd_vel_out_topic', default_value='cmd_vel',
+                              description='Where Nav2 sends its speed'),
+        include(operation, 'simulation_launch.py'),
+        rviz,
+        OpaqueFunction(function=nav2),
+    ])

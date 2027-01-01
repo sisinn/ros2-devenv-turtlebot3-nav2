@@ -1,32 +1,37 @@
 # tb3_operation
 
-TurtleBot3（Waffle）のシミュレーションを、手動か、Nav2の自律走行で動かすROS 2パッケージ
+シミュレーションのロボット（標準はTurtleBot3 Waffle）を、手動か、Nav2の自律走行で動かすROS 2パッケージ
 
 ## 使い方
 
 コマンド実行は、以下を参照ください。
 
 ```bash
-colcon build --packages-select tb3_operation --symlink-install     # 最初と、ファイルを加えたとき
+colcon build --packages-up-to tb3_operation --symlink-install     # 最初と、ファイルを加えたとき
 
 # 端末1：どれか1つを起動する
+ros2 launch tb3_operation nav2_launch.py headless:=False
 ros2 launch tb3_operation manual_launch.py headless:=False
 ros2 launch tb3_operation nav2_teleop_launch.py headless:=False slam:=True
 
 # 端末2：手動で操作する
 ros2 run tb3_operation joy.py
 
-# 端末3：目的地を回る（nav2_teleop_launch.py のときだけ。地図ありなら --slam を外す）
+# 端末3：目的地を回る（nav2_launch.py か nav2_teleop_launch.py のとき。地図ありなら --slam を外す）
 ros2 run tb3_operation navigate.py --slam
 ```
 
 | 起動ファイル | Gazeboとロボット | 手動操作 | Nav2 |
 |---|---|---|---|
+| `simulation_launch.py` | あり | なし | なし |
+| `nav2_launch.py` | あり | なし | あり |
 | `manual_launch.py` | あり | あり | なし |
 | `nav2_teleop_launch.py` | あり | あり | あり |
 | `joy_launch.py` | なし（別に起動する） | あり | なし |
 
 `manual_launch.py` と `nav2_teleop_launch.py` は、中で `joy_launch.py` を起動する。
+
+ワールド、車体、センサーは、引数 `world_model`、`body_model`、`sensor_model` で指定する。`joy_launch.py` だけは、手動の速度のために `body_model` を受け取る。仕組みは、このリポジトリの `doc/04_environment-model.md` にある。
 
 ## 手動とNav2の切り替え
 
@@ -125,7 +130,7 @@ Nav2の標準の構成では、`collision_monitor` が `/cmd_vel` に直接送�
 ros2 launch tb3_operation joy_launch.py
 ```
 
-速度とボタンの番号は `config/teleop.yaml` にある。変えたら、起動し直す。
+速度は、パッケージ `body_model` の `<車体>/config/teleop.yaml`、ボタンの番号は `config/teleop.yaml` にある。変えたら、起動し直す。
 
 **制限**
 
@@ -140,13 +145,16 @@ ros2 launch tb3_operation joy_launch.py
 
 | ファイル | 役割 |
 |---|---|
+| `launch/simulation_launch.py` | 指定したワールド、車体、センサーのシミュレーション |
+| `launch/nav2_launch.py` | シミュレーションとNav2 |
 | `launch/manual_launch.py` | Nav2なしのシミュレーションと手動操作 |
 | `launch/nav2_teleop_launch.py` | Nav2のシミュレーションと手動操作 |
 | `launch/joy_launch.py` | `/joy` を速度に変えて、`twist_mux` に通す。`stop.py` も起動する |
 | `scripts/joy.py` | Joypadかキーボードの操作を `/joy` に送る |
 | `scripts/stop.py` | 速度0を送り続ける。ほかの指令が途切れたときに、ロボットを止めるため |
 | `scripts/navigate.py` | 目的地を回り、Gazebo上の実際の位置で判定する |
-| `config/teleop.yaml` | 速度、ボタンの番号、`twist_mux` の優先度と待ち時間 |
+| `config/teleop.yaml` | ボタンの番号、`twist_mux` の優先度と待ち時間 |
+| `tb3_operation/environment.py` | 引数で指定された対象のフォルダを探す |
 | `config/manual.rviz` | `manual_launch.py` のRVizの表示 |
 
 `--symlink-install` を付けてビルドしていれば、どれも、変更は起動し直すだけで反映される。

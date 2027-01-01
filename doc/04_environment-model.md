@@ -1,0 +1,106 @@
+# 04. ワールド、車体、センサーを入れ替える構成
+
+シミュレーションのワールド、ロボットの車体、センサーを、フォルダごとに入れ替える構成と、その理由をまとめる。使い方は [README](../README.md) にある。
+
+- 時期：2027年1月
+- 状態：段階1まで実装し、シミュレーションで確認した（4章）。**車体とセンサーの形は、まだ分かれていない**（3章）
+
+---
+
+## 1. 構成
+
+`environment/` の3つのフォルダが、それぞれ1つのROSパッケージである。その中の1つのフォルダが、1つの対象を表す。起動ファイルの引数で、フォルダの名前を指定する。
+
+| 引数とパッケージ | 標準の対象 | 入れるもの |
+|---|---|---|
+| `world_model` | `tb3_sandbox` | ワールド、地図、開始位置、目的地 |
+| `body_model` | `tb3_waffle` | 筐体、駆動、速度、Nav2に伝える大きさ。アームの制御もここに置く |
+| `sensor_model` | `tb3_waffle_kit` | LiDAR、IMU、カメラの一式と、その取り付け位置 |
+
+```mermaid
+flowchart LR
+    world["world_model"] -->|"ワールド、開始位置"| gazebo["Gazebo"]
+    body["body_model"] -->|"ロボットの形"| gazebo
+    body -->|"ロボットの形"| rsp["robot_state_publisher"]
+    body -->|"topicの一覧"| bridge["ros_gz_bridge"]
+    sensor["sensor_model"] -->|"topicの一覧"| bridge
+    world -->|"地図"| nav2["Nav2"]
+    body -->|"半径、速度"| params["nav2_params.yaml に上書き"]
+    sensor -->|"scanの設定"| params
+    params --> nav2
+    body -->|"手動の速度"| joy["joy_launch.py"]
+    world -->|"開始位置、目的地"| navigate["navigate.py"]
+```
+
+**対象のフォルダに必要なファイル**：足りなければ、起動時に名前を示すエラーになる。
+
+| 対象 | ファイル | 内容 |
+|---|---|---|
+| `world_model` | `world.sdf.xacro` | Gazeboのワールド。引数 `headless` を受け取る |
+| | `world.yaml` | 地図、モデルの場所、開始位置、目的地 |
+| `body_model` | `urdf/body.urdf.xacro` | TFとRViz用の形 |
+| | `urdf/body.sdf.xacro` | Gazebo用の形と駆動。段階2でなくす |
+| | `config/bridge.yaml` | `odom`、`tf`、`joint_states`、`cmd_vel` |
+| | `config/nav2.yaml` | Nav2の設定のうち、車体で決まる値 |
+| | `config/teleop.yaml` | 手動の速度 |
+| `sensor_model` | `config/bridge.yaml` | `scan`、`imu` |
+| | `config/nav2.yaml` | Nav2の設定のうち、センサーで決まる値 |
+
+- **ワールドには、`Physics`、`UserCommands`、`Sensors`、`Imu` のプラグインが要る。** ないと、ロボットを置けなかったり、センサーの値が出なかったりする。画面に表示するには `SceneBroadcaster` も要る。
+- 地図の原点は、ワールドの原点に合わせる。`navigate.py` は、両者が同じ座標だとみなして判定する。
+- Nav2の設定は、`params_file`、`body_model`、`sensor_model` の順に重ね、後のものが優先される。リストは、全体が置き換わる。
+
+---
+
+## 2. この構成にした理由
+
+[Autowareの構成](https://github.com/autowarefoundation/autoware-documentation/blob/main/docs/tutorials/integrating-autoware/creating-vehicle-and-sensor-model/index.md)を参考にした。
+
+| 決めたこと | Autoware | 理由 |
+|---|---|---|
+| 起動の引数で、対象の名前を指定する | 同じ | |
+| センサーは、1つずつではなく一式を単位にする | 同じ | |
+| 取り付け位置は、センサー側の校正ファイルに書く | 同じ | 実機で校正した値を、センサー一式と一緒に管理するため。同じセンサーでも、車体や個体が違えば別のフォルダにする |
+| パッケージは種類ごとに1つ | 対象ごとに2つ | フォルダを加えるだけで、対象を増やせる |
+| ワールドも同じ仕組みにする | なし | シミュレーションの場所も入れ替えるため |
+
+`nav2_bringup` の `tb3_simulation_launch.py` は使わない。URDFとtopicの一覧が固定されていて、車体を入れ替えられないためである。自分の起動ファイルでは、ワールドのファイルを作り終えてからGazeboを起動する。
+
+---
+
+## 3. 進め方
+
+| 段階 | 内容 | 状態 |
+|---|---|---|
+| 1 | フォルダと引数を作り、起動ファイルを共通にする。形は `nav2_minimal_tb3_sim` のものを参照する | 済み |
+| 2 | 車体とセンサーの形を分け、取り付け位置を校正ファイルにする | 未着手 |
+| 3 | 別のワールド（`depot`）と車体（TurtleBot3 Burger）を加え、片方ずつ入れ替えて走らせる | 未着手 |
+| 4 | 対象を加える手順書を作る | 未着手 |
+
+**今の制限**：センサーの形、位置、性能は、`body_model` の2つのファイルに含まれている。`sensor_model` を替えて変わるのは、topicの一覧とNav2の設定だけである。
+
+**段階2で直すこと**
+
+- 同じロボットが、URDFとSDFの2か所に書かれている。LiDARの高さは、SDFが0.150m、URDFが0.132mで、ずれている。URDFに一本化し、Gazebo用のSDFは変換して作る。
+- カメラは、SDFでの位置が二重に足されていて、画像もROSに渡っていない。
+- 車体の形のファイルを `body_model` に移し、実機で使うときに `simulation/` のパッケージに依存しないようにする。
+
+---
+
+## 4. 確認した結果
+
+段階1を、2027年1月1日に確認した。
+
+| 項目 | 結果 |
+|---|---|
+| ロボット、ワールド、Nav2の設定を、変更前のものと比べる | 内容が一致した |
+| `nav2_launch.py` で `navigate.py`（地図あり2回、SLAM 2回） | 4回とも3か所すべてに到着。ずれ0.07〜0.20m |
+| `nav2_teleop_launch.py` で同じもの（地図あり1回、SLAM 1回） | 2回とも3か所すべてに到着。ずれ0.07〜0.19m |
+| `manual_launch.py` で、キーボードの入力を2秒送る | 0.34m進み、入力が途切れると止まった |
+| 仮想の画面で `manual_launch.py` と `nav2_launch.py` | GazeboとRVizに表示された |
+| フォルダを加えてビルドし、ワールドと車体の設定を替える | 空のワールドの指定した位置に現れ、Nav2の半径と速度も変わった |
+| ない名前を指定する | 使える名前を示すエラーになった |
+
+起動直後にGazeboが終了する問題（[01](01_verification.md) の2章）は、11回の起動では起きなかった。元の頻度が低いので、解消したとはまだ言えない。
+
+手動での割り込みと、Joypadの実物は、今回は確認していない。
