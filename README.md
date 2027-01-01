@@ -256,9 +256,10 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 | `Dockerfile` | 共通イメージに、ビルドと実行に必要なパッケージを加える |
 | `colcon-defaults.yaml` | `colcon` の標準の設定。イメージに入る |
 | `add-model.md` | ワールド、車体、センサーを加える手順 |
-| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。ノードとtopicの図は [中のREADME](src/tb3_operation/README.md) にある。次の9行はその中のファイル |
+| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。ノードとtopicの図は [中のREADME](src/tb3_operation/README.md) にある。次の10行はその中のファイル |
 | `launch/simulation_launch.py` | 指定したワールド、車体、センサーでGazeboを起動する。`joy_launch.py` 以外の起動ファイルが使う |
 | `launch/nav2_launch.py` | シミュレーションとNav2をまとめて起動する |
+| `config/nav2.yaml` | Nav2の標準の設定から、どのロボットにも共通で変える値 |
 | `scripts/navigate.py` | 目的地を回り、結果を判定する |
 | `launch/joy_launch.py`、`config/teleop.yaml` | `/joy` をロボットの速度に変えるノードの起動と、その設定。Nav2は要らない |
 | `launch/manual_launch.py`、`config/manual.rviz` | Nav2なしのシミュレーションと `joy_launch.py` をまとめて起動する。RVizの表示の設定 |
@@ -282,7 +283,8 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 ## 分かっている問題
 
 - Burgerで `depot` をSLAMで走ると、目的地に向かわずに失敗することがある（6回のうち1回）。経路の計画が `Failed to create a plan from potential` というエラーを繰り返す。原因は分かっていない。もう一度走らせる。
-- `use_camera:=True` で低い箱を避けて走ると、箱を避けた後、柱の間で向きを変えるところで止まり、その目的地が `FAILED` になることがある（22回のうち3回）。箱にはぶつかっていない。原因は分かっていない。
+- `use_camera:=True` で低い箱を避けながらSLAMで走ると、箱の手前で10秒ほど止まることがある（8回のうち5回）。その後は自動で走り直し、目的地に着く。原因は分かっていない。
+- PCのCPUに余裕がないと、センサーや位置の情報が遅れて、目的地が `FAILED` になることがある。ログには `Unable to transform goal pose into costmap frame` か `Failed to transform end pose to global frame` と出る。ほかの重い処理を止めてから、もう一度走らせる。
 - 起動の直後に、ノードの間の応答が失われることがある。`navigate.py` は、時間切れを設けて自動で送り直す。`did not become active` か `AMCL did not accept the initial pose` と表示して終わったときは、シミュレーションを起動し直す。
 - 実機、Joypadの実物、人や物が動く環境では、確かめていない。
 
