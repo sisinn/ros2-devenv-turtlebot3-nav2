@@ -49,7 +49,7 @@ ros2 run tb3_operation navigate.py --world-model depot
 - 名前は、このパッケージではなく、`tb3_sandbox_world`、`tb3_body_model`、`tb3_sensor_model` などのパッケージの中にある、フォルダの名前である。ビルドされたパッケージから自動で探す。見つからなければ、使える名前を表示して終わる。
 - センサーは、車体に合うものを選ぶ。取り付け位置が、車体ごとに違うためである。
 - ワールドを替えたら、`navigate.py` にも `--world-model` で同じ名前を付ける。
-- `use_camera:=True` を付けると、センサーのカメラも動かす。Nav2は、その点群も使って障害物を避ける。標準では動かさない。
+- `use_camera:=True` を付けると、センサーのカメラも動かす。Nav2は、その点群も使って障害物を避ける。カラー画像、深度の画像、点群は、RVizにも表示される。標準では動かさない。このときのRVizの設定は一時的なファイルなので、RVizで保存しても残らない。表示を変えるときは `config/camera.rviz` を直す。
 
 ```mermaid
 flowchart LR
@@ -191,5 +191,7 @@ ros2 launch tb3_operation joy_launch.py
 | `tb3_operation/environment.py` | 引数で指定された対象のフォルダを探す |
 | `urdf/robot.urdf.xacro` | 車体にセンサーを付けて、1つのロボットにまとめる |
 | `config/manual.rviz` | `manual_launch.py` のRVizの表示 |
+| `config/camera.rviz` | カメラの表示。`use_camera:=True` のときだけ、`manual.rviz` かNav2の標準の表示に加える |
+| `tb3_operation/rviz.py` | 上の表示を加えた設定を作る |
 
 `--symlink-install` を付けてビルドしていれば、どれも、変更は起動し直すだけで反映される。

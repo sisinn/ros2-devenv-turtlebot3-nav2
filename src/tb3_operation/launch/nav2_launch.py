@@ -18,6 +18,7 @@ from launch.event_handlers import OnShutdown
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from tb3_operation import environment
+from tb3_operation.rviz import with_camera
 import yaml
 
 BRINGUP = get_package_share_directory('nav2_bringup')
@@ -62,12 +63,18 @@ def nav2(context):
     ]
 
 
+def rviz(context):
+    if not IfCondition(LaunchConfiguration('use_rviz')).evaluate(context):
+        return []
+    view, actions = with_camera(
+        context, os.path.join(BRINGUP, 'rviz', 'nav2_default_view.rviz'))
+    # Its default namespace is not empty, and would apply to Nav2 after it too
+    return [*actions, include(BRINGUP, 'rviz_launch.py', use_sim_time='True', rviz_config=view,
+                              namespace='')]
+
+
 def generate_launch_description():
     operation = get_package_share_directory('tb3_operation')
-    rviz = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(BRINGUP, 'launch', 'rviz_launch.py')),
-        launch_arguments={'use_sim_time': 'True'}.items(),
-        condition=IfCondition(LaunchConfiguration('use_rviz')))
     return LaunchDescription([
         *map(environment.argument, environment.DEFAULTS),
         DeclareLaunchArgument('slam', default_value='False',
@@ -82,6 +89,6 @@ def generate_launch_description():
                               description='Where Nav2 sends its speed'),
         OpaqueFunction(function=check),
         include(operation, 'simulation_launch.py'),
-        rviz,
+        OpaqueFunction(function=rviz),
         OpaqueFunction(function=nav2),
     ])
