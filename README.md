@@ -21,6 +21,7 @@ Nav2、SLAM、ロボットのモデルは、直したり、機能やデバッグ
 └ ros_ws/
    ├ src/<役割>/<リポジトリ>/      場所は ws.repos で決まる
    ├ src/bringup/tb3_operation/    コンテナの中でだけ、このリポジトリの src/tb3_operation/ が見える
+   ├ src/environment/              同じく、このリポジトリの environment/ が見える
    └ build/、install/、log/
 ```
 
@@ -51,13 +52,13 @@ docker compose exec dev ros-env colcon build       # 10分ほどかかる
 
 ```bash
 # 地図あり、画面あり
-docker compose exec dev ros-env ros2 launch nav2_bringup tb3_simulation_launch.py headless:=False
+docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py headless:=False
 
 # 地図あり、画面なし
-docker compose exec dev ros-env ros2 launch nav2_bringup tb3_simulation_launch.py headless:=True use_rviz:=False
+docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py headless:=True use_rviz:=False
 
 # 地図を作りながら（SLAM）、画面なし
-docker compose exec dev ros-env ros2 launch nav2_bringup tb3_simulation_launch.py headless:=True use_rviz:=False slam:=True
+docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py headless:=True use_rviz:=False slam:=True
 ```
 
 端末2で、走らせて判定する。
@@ -80,6 +81,48 @@ OK goal=(0.55, -0.55) real=(0.38, -0.49) error=0.18m time=7s nav2=SUCCEEDED
 ```bash
 docker compose down
 ```
+
+## ワールド、車体、センサーを替える
+
+`environment/` の中のフォルダの名前を、起動ファイルの引数で指定する。省くと、次の値になる。
+
+```bash
+docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py \
+  world_model:=tb3_sandbox body_model:=tb3_waffle sensor_model:=tb3_waffle_kit
+```
+
+| 引数 | 選べるもの |
+|---|---|
+| `world_model` | `tb3_sandbox`（柱のある広場）、`depot`（30m×15mの倉庫） |
+| `body_model` | `tb3_waffle`、`tb3_burger` |
+| `sensor_model` | `tb3_waffle_kit`、`tb3_burger_kit`。車体に合うものを選ぶ |
+
+たとえば、倉庫をBurgerで走るときは、次のようにする。`depot` の建物（82MB）は、先に取得しておく。取得は1回でよい。
+
+```bash
+docker compose exec dev ros-env gz fuel download -u https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot
+
+# 端末1
+docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py \
+  world_model:=depot body_model:=tb3_burger sensor_model:=tb3_burger_kit
+
+# 端末2
+docker compose exec dev ros-env ros2 run tb3_operation navigate.py --world-model depot
+```
+
+- ワールドを替えたら、`navigate.py` にも `--world-model <名前>` を付ける。
+- センサーの取り付け位置は、`environment/sensor_model/tb3/<センサー>/config/calibration.yaml` にある。変えたら、起動し直す。
+- カメラは、計算に時間がかかるので、標準では動かさない。`use_camera:=True` を付けると、深度の画像が `/camera/depth/image_raw` に出る。
+
+| フォルダ | パッケージ | 内容 |
+|---|---|---|
+| `environment/world_model/<ワールド>/` | `<ワールド>_world`。1つずつ分かれている | Gazeboのワールド、地図、開始位置、目的地 |
+| `environment/body_model/tb3/<車体>/` | `tb3_body_model` | 車体の形、駆動、手動の速度、Nav2に伝える半径と速度 |
+| `environment/sensor_model/tb3/<センサー>/` | `tb3_sensor_model` | センサーの形、取り付け位置、Nav2に伝える `scan` の設定 |
+
+起動ファイルは、車体にセンサーを付けて1つのロボットにまとめ、GazeboとRVizの両方で使う。`tb3/parts/` には、TurtleBot3の車輪やLiDARなど、共通の部品がある。
+
+新しいワールド、車体、センサーを加える手順は [environment/add-model.md](environment/add-model.md) にある。
 
 ## 手動で操作する
 
@@ -105,7 +148,7 @@ incus config device add <コンテナ名> joypad unix-char source=/dev/input/js0
 
 この場合は `JOY_DEVICE` を使えない。`js0` でないときは、上の `source` だけを変える。
 
-**起動と操作**：端末1では、上の `tb3_simulation_launch.py` の代わりに、次のどちらかを起動する。
+**起動と操作**：端末1では、上の `nav2_launch.py` の代わりに、次のどちらかを起動する。
 
 ```bash
 # 手動だけ（Nav2なし）
@@ -115,10 +158,10 @@ docker compose exec dev ros-env ros2 launch tb3_operation manual_launch.py headl
 docker compose exec dev ros-env ros2 launch tb3_operation nav2_teleop_launch.py headless:=False slam:=True
 ```
 
-- `manual_launch.py` の引数は、`headless` と `use_rviz` だけである。画面なしで動かすときは `headless:=True use_rviz:=False` を付ける。地図は作らず、`navigate.py` も使えない。
-- `nav2_teleop_launch.py` の引数は、`tb3_simulation_launch.py` と同じである。
-- `tb3_simulation_launch.py` のままでは、`joy.py` で操作しても無視される。エラーも出ない。
-- `tb3_simulation_launch.py` と `joy_launch.py` を別々に起動しない。Nav2と手動の指令が混ざり、動きが不安定になる。
+- `manual_launch.py` の引数は、`headless`、`use_rviz`、`use_camera` と、ワールド、車体、センサーの指定だけである。画面なしで動かすときは `headless:=True use_rviz:=False` を付ける。地図は作らず、`navigate.py` も使えない。
+- `nav2_teleop_launch.py` の引数は、`nav2_launch.py` と同じである。
+- `nav2_launch.py` のままでは、`joy.py` で操作しても無視される。エラーも出ない。
+- `nav2_launch.py` と `joy_launch.py` を別々に起動しない。Nav2と手動の指令が混ざり、動きが不安定になる。
 
 端末2で次を実行する。上の準備でコンテナに渡したJoypadがあればそれを、なければキーボードを使う。`--keyboard` を付けると、必ずキーボードを使う。
 
@@ -129,7 +172,7 @@ docker compose exec dev ros-env ros2 run tb3_operation joy.py
 | Joypad | キーボード | 動き |
 |---|---|---|
 | LB（L1）を押しながら左スティック | `u` `i` `o` / `j` `l` / `m` `,` `.` を押し続ける | 最大0.15m/s |
-| RB（R1）を押しながら左スティック | Shiftと一緒に押し続ける | 最大0.26m/s |
+| RB（R1）を押しながら左スティック | Shiftと一緒に押し続ける | 最大0.26m/s（Burgerは0.22m/s） |
 | ボタンを離す | キーを離す。ほかのキーを押すと、すぐに止まる | 止まる |
 
 - `nav2_teleop_launch.py` では、自律走行の途中でも割り込める。手を離すと、自律走行に戻る。操作している間も `navigate.py` の制限時間（1か所90秒）は進み、過ぎるとその目的地は `TIMEOUT` になる。
@@ -141,7 +184,7 @@ docker compose exec dev ros-env ros2 run tb3_operation joy.py
 docker compose exec dev ros-env ros2 launch tb3_operation joy_launch.py
 ```
 
-速度とボタンの番号は `src/tb3_operation/config/teleop.yaml` にある。変えたら、起動し直す。
+速度は `environment/body_model/tb3/<車体>/config/teleop.yaml`、ボタンの番号は `src/tb3_operation/config/teleop.yaml` にある。変えたら、起動し直す。
 
 ## ソースを変える
 
@@ -152,7 +195,7 @@ colcon build --packages-select nav2_controller            # 変えたパッケ�
 colcon build --packages-above nav2_util                   # それを使うものもビルドする
 ```
 
-- このリポジトリの `src/tb3_operation/` も、コンテナの中では `/ws/src/bringup/tb3_operation/` にあり、同じようにビルドできる。PCでは `ros_ws` の側は空に見えるので、`src/tb3_operation/` を編集する。
+- このリポジトリの `src/tb3_operation/` と `environment/` も、コンテナの中では `/ws/src/bringup/tb3_operation/` と `/ws/src/environment/` にあり、同じようにビルドできる。PCでは `ros_ws` の側は空に見えるので、このリポジトリの側を編集する。
 - Python、起動ファイル、設定（YAML）の変更は、ビルドし直さなくても反映される。ファイルを加えたときは、ビルドし直す。
 - ヘッダーやメッセージの定義を変えたときは、2つ目の方法を使う。
 - ビルドの後、シミュレーションを起動し直す。
@@ -179,7 +222,23 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 ## 内部ネットワークへの接続を止める
 
 `.env` の `COMPOSE_FILE` に `compose.restricted.yaml` を加えると、コンテナからPCと内部ネットワークに接続できなくなる。
-コンテナを起動する前に、`ros2-devenv` の `doc/02_network-restriction.md` に従ってファイアウォールを有効にする。
+インターネットには接続できる。**この設定だけでは止まらない。** `ros2-devenv` にあるファイアウォールも、コンテナを起動する前に有効にする。nftablesを使うLinuxと、`sudo` の権限が要る。
+
+```bash
+docker compose down                                  # 動いていれば、先に止める
+../ros2-devenv/firewall/ros2-firewall.sh on
+docker compose up -d
+```
+
+止まっていることを確かめる。`<PCのアドレス>` は `ip addr` で調べる。`blocked` と出れば止まっている。PCでSSHのサーバが動いていないと、止まっていなくても `blocked` になるので、そのときは、動いているほかのサービスのポート番号を `22` の代わりに使う。
+
+```bash
+docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス>/22" 2>/dev/null && echo REACHED || echo blocked'
+```
+
+終わるときは、`docker compose down` の後に `../ros2-devenv/firewall/ros2-firewall.sh off` を実行する。PCを再起動したときも解除される。
+
+信用しきれないコードを動かすときは、`COMPOSE_FILE` から `compose.gui.yaml` も外す。画面に接続できるプログラムは、PCのほかのウィンドウを操作できるためである。
 
 ## ファイル
 
@@ -189,7 +248,10 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 | `setup.sh` | `ros_ws` を作り、`ws.repos` のリポジトリを取得する |
 | `Dockerfile` | 共通イメージに、ビルドと実行に必要なパッケージを加える |
 | `colcon-defaults.yaml` | `colcon` の標準の設定。イメージに入る |
-| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。ノードとtopicの図は [中のREADME](src/tb3_operation/README.md) にある。次の6行はその中のファイル |
+| `environment/` | ワールド、車体、センサーの設定。対象ごとにフォルダを分ける。加える手順は `add-model.md` にある |
+| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。ノードとtopicの図は [中のREADME](src/tb3_operation/README.md) にある。次の8行はその中のファイル |
+| `launch/simulation_launch.py` | 指定したワールド、車体、センサーでGazeboを起動する。`joy_launch.py` 以外の起動ファイルが使う |
+| `launch/nav2_launch.py` | シミュレーションとNav2をまとめて起動する |
 | `scripts/navigate.py` | 目的地を回り、結果を判定する |
 | `launch/joy_launch.py`、`config/teleop.yaml` | `/joy` をロボットの速度に変えるノードの起動と、その設定。Nav2は要らない |
 | `launch/manual_launch.py`、`config/manual.rviz` | Nav2なしのシミュレーションと `joy_launch.py` をまとめて起動する。RVizの表示の設定 |
@@ -199,10 +261,20 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 | `compose.joy.yaml` | Joypadをコンテナに渡す |
 | そのほかの `compose*.yaml` | 画面やGPUの設定を `ros2-devenv` から読み込む |
 
-目的地を変えるときは、`src/tb3_operation/scripts/navigate.py` の `GOALS` を直し、実行し直す。
+目的地を変えるときは、`environment/world_model/<ワールド>/world.yaml` の `goals` を直し、実行し直す。
 
-シミュレーションの起動には、Nav2に付属する `tb3_simulation_launch.py` を使っている。
-確認の結果と、見つかった問題は [doc/01_verification.md](doc/01_verification.md)、ソースからビルドする構成の理由は [doc/02_source-build-plan.md](doc/02_source-build-plan.md)、手動で操作する構成の理由は [doc/03_manual-operation.md](doc/03_manual-operation.md) にある。
+## この構成にした理由
+
+- **ソースからビルドするのは、3つのリポジトリだけ**：直したくなるNav2、SLAM、ロボットのモデルに絞り、ROS 2本体とGazeboはaptのものを使う。共通のイメージをそのまま使え、ビルドも短い。
+- **Nav2とSLAMは、aptでは入れない**：ビルドに失敗したときに、気付かずapt版で動くのを防ぐ。
+- **手動とNav2の指令は、`twist_mux` を通す**：2つの指令が混ざらない。どちらも途切れたら、速度0を送って止める。
+- **車体とセンサーを分け、取り付け位置はセンサー側に置く**：実機で校正した値を、1つのファイルで管理できる。
+
+## 分かっている問題
+
+- Burgerで `depot` をSLAMで走ると、目的地に向かわずに失敗することがある（6回のうち1回）。経路の計画が `Failed to create a plan from potential` というエラーを繰り返す。原因は分かっていない。もう一度走らせる。
+- 起動の直後に、ノードの間の応答が失われることがある。`navigate.py` は、時間切れを設けて自動で送り直す。`did not become active` か `AMCL did not accept the initial pose` と表示して終わったときは、シミュレーションを起動し直す。
+- 実機、Joypadの実物、人や物が動く環境では、確かめていない。
 
 ## ライセンス
 

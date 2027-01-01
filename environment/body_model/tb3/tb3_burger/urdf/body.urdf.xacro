@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!-- Body of a TurtleBot3 Burger and how it moves, without the sensors.
+     Made from turtlebot3_burger.urdf of turtlebot3_description. The mesh is from
+     turtlebot3_gazebo. Both are by ROBOTIS (Apache-2.0).
+     robot.urdf.xacro of tb3_operation includes this and sets body_share.
+     The sensors expect the link base_link. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find tb3_body_model)/parts/urdf/tb3_drive.urdf.xacro"/>
+  <xacro:property name="wheel_separation" value="0.160"/>
+
+  <!-- On the ground, below base_link -->
+  <link name="base_footprint"/>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0.010"/>
+  </joint>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="-0.032 0 0"/>
+      <geometry>
+        <mesh filename="package://${body_share}/meshes/burger_base.dae" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="light_black"><color rgba="0.4 0.4 0.4 1.0"/></material>
+    </visual>
+    <collision>
+      <origin xyz="-0.032 0 0.070"/>
+      <geometry><box size="0.140 0.140 0.143"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="0.82573504"/>
+      <inertia ixx="2.2124416e-03" ixy="-1.2294101e-05" ixz="3.4938785e-05"
+               iyy="2.1193702e-03" iyz="-5.0120904e-06" izz="2.0064271e-03"/>
+    </inertial>
+  </link>
+
+  <xacro:tb3_wheel name="wheel_left" y="${wheel_separation / 2}"/>
+  <xacro:tb3_wheel name="wheel_right" y="${-wheel_separation / 2}"/>
+  <xacro:tb3_caster name="caster_back" x="-0.081" y="0"/>
+  <xacro:tb3_drive separation="${wheel_separation}" linear="0.22" angular="2.84"/>
+</robot>

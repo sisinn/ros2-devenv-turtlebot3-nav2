@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- Puts the chosen sensors on the chosen body. Used for TF, RViz and Gazebo,
+     which turns it into SDF by itself. -->
+<robot name="robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Full paths of the installed folders: .../share/<package>/<model> -->
+  <xacro:arg name="body_folder" default=""/>
+  <xacro:arg name="sensor_folder" default=""/>
+  <!-- Simulate the camera, which needs a lot of computing -->
+  <xacro:arg name="use_camera" default="false"/>
+
+  <!-- <package>/<model>, for the models to name their meshes with package:// -->
+  <xacro:property name="body_share" value="${'/'.join('$(arg body_folder)'.split('/')[-2:])}"/>
+  <xacro:property name="sensor_share" value="${'/'.join('$(arg sensor_folder)'.split('/')[-2:])}"/>
+
+  <xacro:include filename="$(arg body_folder)/urdf/body.urdf.xacro"/>
+  <xacro:include filename="$(arg sensor_folder)/urdf/sensors.urdf.xacro"/>
+</robot>

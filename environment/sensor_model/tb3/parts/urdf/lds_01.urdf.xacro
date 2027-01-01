@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<!-- LiDAR LDS-01 of the TurtleBot3, with the link base_scan.
+     Made from files of nav2_minimal_tb3_sim (Apache-2.0), as is the mesh, which is by ROBOTIS. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="lds_01" params="parent">
+    <xacro:mount parent="${parent}" child="base_scan"/>
+    <link name="base_scan">
+      <visual>
+        <geometry>
+          <mesh filename="package://tb3_sensor_model/parts/meshes/lds.dae" scale="0.001 0.001 0.001"/>
+        </geometry>
+        <material name="sensor_dark"><color rgba="0.3 0.3 0.3 1.0"/></material>
+      </visual>
+      <collision>
+        <origin xyz="0.015 0 -0.0065"/>
+        <geometry><cylinder length="0.0315" radius="0.055"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="0.114"/>
+        <inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.001"/>
+      </inertial>
+    </link>
+    <gazebo reference="base_scan">
+      <sensor name="lidar" type="gpu_lidar">
+        <always_on>true</always_on>
+        <visualize>true</visualize>
+        <update_rate>5</update_rate>
+        <topic>/scan</topic>
+        <frame_id>base_scan</frame_id>
+        <ray>
+          <scan>
+            <horizontal>
+              <samples>360</samples>
+              <resolution>1</resolution>
+              <min_angle>0</min_angle>
+              <max_angle>6.28</max_angle>
+            </horizontal>
+          </scan>
+          <range>
+            <!-- Nearer things are not seen. With less, it would see its own case. -->
+            <min>0.12</min>
+            <!-- The real one reaches 3.5 m -->
+            <max>20.0</max>
+            <resolution>0.015</resolution>
+          </range>
+          <noise><type>gaussian</type><mean>0</mean><stddev>0.01</stddev></noise>
+        </ray>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+</robot>

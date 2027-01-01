@@ -1,32 +1,71 @@
 # tb3_operation
 
-TurtleBot3（Waffle）のシミュレーションを、手動か、Nav2の自律走行で動かすROS 2パッケージ
+シミュレーションのロボット（標準はTurtleBot3 Waffle）を、手動か、Nav2の自律走行で動かすROS 2パッケージ
 
 ## 使い方
 
 コマンド実行は、以下を参照ください。
 
 ```bash
-colcon build --packages-select tb3_operation --symlink-install     # 最初と、ファイルを加えたとき
+colcon build --packages-up-to tb3_operation --symlink-install     # 最初と、ファイルを加えたとき
 
 # 端末1：どれか1つを起動する
+ros2 launch tb3_operation nav2_launch.py headless:=False
 ros2 launch tb3_operation manual_launch.py headless:=False
 ros2 launch tb3_operation nav2_teleop_launch.py headless:=False slam:=True
 
 # 端末2：手動で操作する
 ros2 run tb3_operation joy.py
 
-# 端末3：目的地を回る（nav2_teleop_launch.py のときだけ。地図ありなら --slam を外す）
+# 端末3：目的地を回る（nav2_launch.py か nav2_teleop_launch.py のとき。地図ありなら --slam を外す）
 ros2 run tb3_operation navigate.py --slam
 ```
 
 | 起動ファイル | Gazeboとロボット | 手動操作 | Nav2 |
 |---|---|---|---|
+| `simulation_launch.py` | あり | なし | なし |
+| `nav2_launch.py` | あり | なし | あり |
 | `manual_launch.py` | あり | あり | なし |
 | `nav2_teleop_launch.py` | あり | あり | あり |
 | `joy_launch.py` | なし（別に起動する） | あり | なし |
 
 `manual_launch.py` と `nav2_teleop_launch.py` は、中で `joy_launch.py` を起動する。
+
+## ワールド、車体、センサーの指定
+
+起動ファイルの引数で、名前を指定する。`joy_launch.py` は、手動の速度を決めるために `body_model` だけを受け取る。
+
+| 引数 | 標準の値 | 決まるもの |
+|---|---|---|
+| `world_model` | `tb3_sandbox` | Gazeboのワールド、地図、開始位置、目的地 |
+| `body_model` | `tb3_waffle` | 車体の形、駆動、手動の速度、Nav2に伝える半径と速度 |
+| `sensor_model` | `tb3_waffle_kit` | センサーの形と取り付け位置、Nav2に伝える `scan` の設定 |
+
+```bash
+ros2 launch tb3_operation nav2_launch.py world_model:=depot body_model:=tb3_burger sensor_model:=tb3_burger_kit
+ros2 run tb3_operation navigate.py --world-model depot
+```
+
+- 名前は、このパッケージではなく、`tb3_sandbox_world`、`tb3_body_model`、`tb3_sensor_model` などのパッケージの中にある、フォルダの名前である。ビルドされたパッケージから自動で探す。見つからなければ、使える名前を表示して終わる。
+- センサーは、車体に合うものを選ぶ。取り付け位置が、車体ごとに違うためである。
+- ワールドを替えたら、`navigate.py` にも `--world-model` で同じ名前を付ける。
+- `use_camera:=True` を付けると、センサーのカメラも動かす。計算に時間がかかるので、標準では動かさない。
+
+```mermaid
+flowchart LR
+    world["world_model"] -->|"ワールド、開始位置"| gazebo["Gazebo"]
+    body["body_model"] -->|"形、駆動"| robot["robot.urdf.xacro"]
+    sensor["sensor_model"] -->|"形、取り付け位置"| robot
+    robot --> gazebo
+    robot --> rsp["robot_state_publisher"]
+    world -->|"地図"| nav2["Nav2"]
+    body -->|"半径、速度"| nav2
+    sensor -->|"scanの設定"| nav2
+    body -->|"手動の速度"| joy["joy_launch.py"]
+    world -->|"開始位置、目的地"| navigate["navigate.py"]
+```
+
+Nav2の設定は、引数 `params_file` のファイルに、車体、センサーの順で値を上書きして作る。
 
 ## 手動とNav2の切り替え
 
@@ -115,7 +154,7 @@ Nav2の標準の構成では、`collision_monitor` が `/cmd_vel` に直接送�
 | Joypad | キーボード | 動き |
 |---|---|---|
 | LB（L1）を押しながら左スティック | `u` `i` `o` / `j` `l` / `m` `,` `.` を押し続ける | 最大0.15m/s |
-| RB（R1）を押しながら左スティック | Shiftと一緒に押し続ける | 最大0.26m/s |
+| RB（R1）を押しながら左スティック | Shiftと一緒に押し続ける | 最大0.26m/s（Burgerは0.22m/s） |
 | ボタンを離す | キーを離す。ほかのキーを押すと、すぐに止まる | 止まる |
 
 - `nav2_teleop_launch.py` では、自律走行の途中でも割り込める。手を離すと、自律走行に戻る。操作している間も `navigate.py` の制限時間（1か所90秒）は進み、過ぎるとその目的地は `TIMEOUT` になる。
@@ -125,7 +164,7 @@ Nav2の標準の構成では、`collision_monitor` が `/cmd_vel` に直接送�
 ros2 launch tb3_operation joy_launch.py
 ```
 
-速度とボタンの番号は `config/teleop.yaml` にある。変えたら、起動し直す。
+速度は、パッケージ `tb3_body_model` の `<車体>/config/teleop.yaml`、ボタンの番号は `config/teleop.yaml` にある。変えたら、起動し直す。
 
 **制限**
 
@@ -140,13 +179,17 @@ ros2 launch tb3_operation joy_launch.py
 
 | ファイル | 役割 |
 |---|---|
+| `launch/simulation_launch.py` | 指定したワールド、車体、センサーのシミュレーション |
+| `launch/nav2_launch.py` | シミュレーションとNav2 |
 | `launch/manual_launch.py` | Nav2なしのシミュレーションと手動操作 |
 | `launch/nav2_teleop_launch.py` | Nav2のシミュレーションと手動操作 |
 | `launch/joy_launch.py` | `/joy` を速度に変えて、`twist_mux` に通す。`stop.py` も起動する |
 | `scripts/joy.py` | Joypadかキーボードの操作を `/joy` に送る |
 | `scripts/stop.py` | 速度0を送り続ける。ほかの指令が途切れたときに、ロボットを止めるため |
 | `scripts/navigate.py` | 目的地を回り、Gazebo上の実際の位置で判定する |
-| `config/teleop.yaml` | 速度、ボタンの番号、`twist_mux` の優先度と待ち時間 |
+| `config/teleop.yaml` | ボタンの番号、`twist_mux` の優先度と待ち時間 |
+| `tb3_operation/environment.py` | 引数で指定された対象のフォルダを探す |
+| `urdf/robot.urdf.xacro` | 車体にセンサーを付けて、1つのロボットにまとめる |
 | `config/manual.rviz` | `manual_launch.py` のRVizの表示 |
 
 `--symlink-install` を付けてビルドしていれば、どれも、変更は起動し直すだけで反映される。

@@ -1,0 +1,19 @@
+# Files are relative to this folder, or package://<package>/<path>
+
+# What Nav2 knows about the world
+map: package://nav2_bringup/maps/tb3_sandbox.yaml
+graph: package://nav2_bringup/graphs/turtlebot3_graph.geojson
+# Where the origin of the map is in the world [m]
+map_origin: [0.0, 0.0]
+
+# Where Gazebo looks for the models that the world names with model://
+model_paths:
+  - package://nav2_minimal_tb3_sim/models
+
+# x and y in the world [m]. The robot starts facing along x.
+start: [-2.0, -0.5]
+# For navigate.py: across the pillars and back
+goals:
+  - [0.55, -0.55]
+  - [0.0, 2.0]
+  - [-2.0, -0.5]

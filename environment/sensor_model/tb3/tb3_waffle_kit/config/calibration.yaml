@@ -1,0 +1,13 @@
+# Where the sensors are: position [m] and rotation [rad] in the frame above them.
+# After calibrating a real robot, change only this file. For a second robot with
+# other values, copy the folder.
+
+# The whole kit on the body. The origin of the kit is that of the LiDAR.
+base_link:
+  sensor_kit_base_link: {x: -0.064, y: 0.0, z: 0.122, roll: 0.0, pitch: 0.0, yaw: 0.0}
+
+# Each sensor in the kit
+sensor_kit_base_link:
+  base_scan: {x: 0.0, y: 0.0, z: 0.0, roll: 0.0, pitch: 0.0, yaw: 0.0}
+  imu_link: {x: 0.064, y: 0.0, z: -0.054, roll: 0.0, pitch: 0.0, yaw: 0.0}
+  camera_link: {x: 0.128, y: -0.065, z: -0.028, roll: 0.0, pitch: 0.0, yaw: 0.0}

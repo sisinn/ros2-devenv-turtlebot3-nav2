@@ -1,0 +1,15 @@
+# Files are relative to this folder, or package://<package>/<path>
+
+map: package://nav2_bringup/maps/depot.yaml
+graph: package://nav2_bringup/graphs/depot_graph.geojson
+# Where the origin of the map is in the world [m]. Measured by fitting the laser
+# scan at the start to the map.
+map_origin: [-15.17, -7.86]
+
+# x and y in the world [m]. The robot starts facing along x.
+start: [-8.0, 0.0]
+# For navigate.py: to the boxes, across the hall, and back
+goals:
+  - [-3.5, -3.5]
+  - [-5.0, 3.5]
+  - [-8.0, 0.0]

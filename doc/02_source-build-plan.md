@@ -50,7 +50,7 @@ Nav2、SLAM、TurtleBot3のモデルを、aptではなくソースコードか�
 
 ## 3. フォルダの構成
 
-`ros-sandbox-system` の `doc/development.md` に書かれた構成に従う。このリポジトリを、使うリポジトリの一覧と設計を持つ「システムリポジトリ」とし、ROSのパッケージは原則として入れない。例外は `tb3_operation` だけである（この章の最後）。
+`ros-sandbox-system` の `doc/development.md` に書かれた構成に従う。このリポジトリを、使うリポジトリの一覧と設計を持つ「システムリポジトリ」とし、ROSのパッケージは原則として入れない。例外は `tb3_operation`（この章の最後）と、ワールドや車体の設定を入れる `environment/`（[04](04_environment-model.md)）である。
 
 ```
 <作業フォルダ>/
