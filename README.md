@@ -91,9 +91,29 @@ docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py \
   world_model:=tb3_sandbox body_model:=tb3_waffle sensor_model:=tb3_waffle_kit
 ```
 
-- 今あるのは、この3つだけである。加えるときは、フォルダをコピーして直し、`colcon build --packages-select world_model body_model sensor_model` を実行する。
+| 引数 | 選べるもの |
+|---|---|
+| `world_model` | `tb3_sandbox`（柱のある広場）、`depot`（30m×15mの倉庫） |
+| `body_model` | `tb3_waffle`、`tb3_burger` |
+| `sensor_model` | `tb3_waffle_kit`、`tb3_burger_kit`。車体に合うものを選ぶ |
+
+たとえば、倉庫をBurgerで走るときは、次のようにする。`depot` の建物（82MB）は、先に取得しておく。取得は1回でよい。
+
+```bash
+docker compose exec dev ros-env gz fuel download -u https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot
+
+# 端末1
+docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py \
+  world_model:=depot body_model:=tb3_burger sensor_model:=tb3_burger_kit
+
+# 端末2
+docker compose exec dev ros-env ros2 run tb3_operation navigate.py --world-model depot
+```
+
+- 車体やセンサーを加えるときは、`environment/body_model/tb3/` か `environment/sensor_model/tb3/` の中のフォルダをコピーして直し、`colcon build --packages-select tb3_body_model tb3_sensor_model` を実行する。
+- ワールドは、1つずつ別のパッケージである。加えるときは、`environment/world_model/` の中のフォルダをコピーし、`package.xml` と `CMakeLists.txt` のパッケージの名前を変える。`colcon build --packages-select depot_world` のように、必要なものだけをビルドできる。
 - ワールドを替えたら、`navigate.py` にも `--world-model <名前>` を付ける。
-- センサーの取り付け位置は、`environment/sensor_model/<センサー>/config/calibration.yaml` にある。変えたら、起動し直す。
+- センサーの取り付け位置は、`environment/sensor_model/tb3/<センサー>/config/calibration.yaml` にある。変えたら、起動し直す。
 - カメラは、計算に時間がかかるので、標準では動かさない。`use_camera:=True` を付けると、深度の画像が `/camera/depth/image_raw` に出る。
 
 必要なファイルと今後の予定は、[doc/04_environment-model.md](doc/04_environment-model.md) にある。
@@ -146,7 +166,7 @@ docker compose exec dev ros-env ros2 run tb3_operation joy.py
 | Joypad | キーボード | 動き |
 |---|---|---|
 | LB（L1）を押しながら左スティック | `u` `i` `o` / `j` `l` / `m` `,` `.` を押し続ける | 最大0.15m/s |
-| RB（R1）を押しながら左スティック | Shiftと一緒に押し続ける | 最大0.26m/s |
+| RB（R1）を押しながら左スティック | Shiftと一緒に押し続ける | 最大0.26m/s（Burgerは0.22m/s） |
 | ボタンを離す | キーを離す。ほかのキーを押すと、すぐに止まる | 止まる |
 
 - `nav2_teleop_launch.py` では、自律走行の途中でも割り込める。手を離すと、自律走行に戻る。操作している間も `navigate.py` の制限時間（1か所90秒）は進み、過ぎるとその目的地は `TIMEOUT` になる。
@@ -158,7 +178,7 @@ docker compose exec dev ros-env ros2 run tb3_operation joy.py
 docker compose exec dev ros-env ros2 launch tb3_operation joy_launch.py
 ```
 
-速度は `environment/body_model/<車体>/config/teleop.yaml`、ボタンの番号は `src/tb3_operation/config/teleop.yaml` にある。変えたら、起動し直す。
+速度は `environment/body_model/tb3/<車体>/config/teleop.yaml`、ボタンの番号は `src/tb3_operation/config/teleop.yaml` にある。変えたら、起動し直す。
 
 ## ソースを変える
 

@@ -120,7 +120,7 @@ Nav2の標準の構成では、`collision_monitor` が `/cmd_vel` に直接送�
 | Joypad | キーボード | 動き |
 |---|---|---|
 | LB（L1）を押しながら左スティック | `u` `i` `o` / `j` `l` / `m` `,` `.` を押し続ける | 最大0.15m/s |
-| RB（R1）を押しながら左スティック | Shiftと一緒に押し続ける | 最大0.26m/s |
+| RB（R1）を押しながら左スティック | Shiftと一緒に押し続ける | 最大0.26m/s（Burgerは0.22m/s） |
 | ボタンを離す | キーを離す。ほかのキーを押すと、すぐに止まる | 止まる |
 
 - `nav2_teleop_launch.py` では、自律走行の途中でも割り込める。手を離すと、自律走行に戻る。操作している間も `navigate.py` の制限時間（1か所90秒）は進み、過ぎるとその目的地は `TIMEOUT` になる。
@@ -130,7 +130,7 @@ Nav2の標準の構成では、`collision_monitor` が `/cmd_vel` に直接送�
 ros2 launch tb3_operation joy_launch.py
 ```
 
-速度は、パッケージ `body_model` の `<車体>/config/teleop.yaml`、ボタンの番号は `config/teleop.yaml` にある。変えたら、起動し直す。
+速度は、パッケージ `tb3_body_model` の `<車体>/config/teleop.yaml`、ボタンの番号は `config/teleop.yaml` にある。変えたら、起動し直す。
 
 **制限**
 

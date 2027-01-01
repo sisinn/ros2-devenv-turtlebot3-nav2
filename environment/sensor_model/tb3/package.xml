@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>sensor_model</name>
+  <name>tb3_sensor_model</name>
   <version>0.1.0</version>
-  <description>Sets of sensors, one folder for each</description>
+  <description>Sets of sensors of the TurtleBot3, one folder for each</description>
   <maintainer email="41611737+sisinn@users.noreply.github.com">sisinn</maintainer>
   <license>Apache-2.0</license>
 

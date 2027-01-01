@@ -91,12 +91,12 @@ def connect():
     return nav
 
 
-def localize(start):
-    """Tell AMCL where the robot starts, until it answers with a position."""
+def localize(x, y):
+    """Tell AMCL where the robot starts on the map, until it answers with a position."""
     for attempt in range(1, ATTEMPTS + 1):
         nav = connect()
         for _ in range(10):
-            nav.setInitialPose(pose(nav, *start))
+            nav.setInitialPose(pose(nav, x, y))
             begin = time.monotonic()
             while time.monotonic() - begin < 1:
                 rclpy.spin_once(nav, timeout_sec=0.2)
@@ -181,8 +181,8 @@ def main():
     signal.alarm(2 * STARTUP_S + ATTEMPTS * (ANSWER_S + 10) + len(goals) * (TIMEOUT_S + 90))
 
     rclpy.init()
-    # SLAM starts its map at the robot, the finished map uses the world origin
-    origin = start if args.slam else (0.0, 0.0)
+    # SLAM starts its map at the robot
+    origin = start if args.slam else world['map_origin']
     if args.slam:
         wait_active('/slam_toolbox', activate=True)
         wait_active('/bt_navigator')
@@ -190,7 +190,7 @@ def main():
     else:
         # Nav2 finishes starting only when it knows the position
         wait_active('/amcl')
-        nav = localize(start)
+        nav = localize(start[0] - origin[0], start[1] - origin[1])
         wait_active('/bt_navigator')
 
     failed = 0

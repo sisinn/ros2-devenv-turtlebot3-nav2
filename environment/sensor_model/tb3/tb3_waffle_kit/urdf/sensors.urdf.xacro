@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- Sensors of a TurtleBot3 Waffle: LiDAR, IMU and depth camera.
+     robot.urdf.xacro of tb3_operation includes this. The positions are in
+     config/calibration.yaml. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find tb3_sensor_model)/parts/urdf/mount.urdf.xacro"/>
+  <xacro:include filename="$(find tb3_sensor_model)/parts/urdf/lds_01.urdf.xacro"/>
+  <xacro:include filename="$(find tb3_sensor_model)/parts/urdf/tb3_imu.urdf.xacro"/>
+  <xacro:include filename="$(find tb3_sensor_model)/parts/urdf/r200.urdf.xacro"/>
+  <xacro:property name="calibration"
+    value="${xacro.load_yaml('$(arg sensor_folder)/config/calibration.yaml')}"/>
+
+  <link name="sensor_kit_base_link"/>
+  <xacro:mount parent="base_link" child="sensor_kit_base_link"/>
+  <xacro:lds_01 parent="sensor_kit_base_link"/>
+  <xacro:tb3_imu parent="sensor_kit_base_link"/>
+  <xacro:r200 parent="sensor_kit_base_link"/>
+</robot>

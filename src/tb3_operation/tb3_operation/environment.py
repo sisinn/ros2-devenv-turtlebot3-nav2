@@ -2,12 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Find the world, the body and the sensors that were chosen.
 
-Each is a folder in the package world_model, body_model or sensor_model.
+Each is a folder in a package below environment/. The names of the folders are
+those of the launch arguments, whatever package they are in.
 """
 
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
+from ament_index_python.resources import get_resources
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 import yaml
@@ -31,16 +33,21 @@ ROBOT = 'robot'
 
 def find(kind, name):
     """Return the folder of a model, or raise an error that tells what is wrong."""
-    share = Path(get_package_share_directory(kind))
-    names = sorted(path.name for path in share.iterdir()
-                   if (path / FILES[kind][0]).is_file())
-    if not name or not (share / name).is_dir():
-        raise ValueError(f'no {kind} "{name}". There are: {", ".join(names)}. '
-                         'After adding a folder, build the package again')
-    missing = [file for file in FILES[kind] if not (share / name / file).is_file()]
+    # A package says with this resource which kind of models its folders are
+    shares = [Path(get_package_share_directory(package)) for package in get_resources(kind)]
+    models = [path for share in shares for path in share.iterdir()
+              if (path / FILES[kind][0]).is_file()]
+    found = [share / name for share in shares if name and (share / name).is_dir()]
+    if not found:
+        raise ValueError(f'no {kind} "{name}". There are: '
+                         f'{", ".join(sorted(path.name for path in models))}. '
+                         'After adding a folder, build its package')
+    if len(found) > 1:
+        raise ValueError(f'more than one {kind} "{name}": {", ".join(map(str, found))}')
+    missing = [file for file in FILES[kind] if not (found[0] / file).is_file()]
     if missing:
         raise ValueError(f'{kind} "{name}" lacks: {", ".join(missing)}')
-    return share / name
+    return found[0]
 
 
 def resolve(folder, path):
@@ -74,7 +81,7 @@ def merge(base, changes):
 def argument(kind):
     """Return the launch argument that chooses a model."""
     return DeclareLaunchArgument(kind, default_value=DEFAULTS[kind],
-                                 description=f'Folder in the package {kind}')
+                                 description=f'Name of a folder below environment/{kind}')
 
 
 def chosen(context, kind):

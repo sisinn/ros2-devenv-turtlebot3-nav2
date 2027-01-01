@@ -38,7 +38,7 @@ def start(context):
     camera = IfCondition(LaunchConfiguration('use_camera')).evaluate(context)
     robot = expand(
         os.path.join(get_package_share_directory('tb3_operation'), 'urdf', 'robot.urdf.xacro'),
-        body_model=body.name, sensor_model=sensor.name, use_camera=str(camera))
+        body_folder=str(body), sensor_folder=str(sensor), use_camera=str(camera))
 
     # Gazebo takes a world only as a file. It is complete before Gazebo starts:
     # with an incomplete one, Gazebo would end at once.

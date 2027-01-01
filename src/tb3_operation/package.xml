@@ -17,10 +17,10 @@
   <exec_depend>rclpy</exec_depend>
   <exec_depend>ros2launch</exec_depend>
 
-  <!-- What the robot and its surroundings are -->
-  <exec_depend>body_model</exec_depend>
-  <exec_depend>sensor_model</exec_depend>
-  <exec_depend>world_model</exec_depend>
+  <!-- The default robot and its surroundings. Others are found when they are built. -->
+  <exec_depend>tb3_body_model</exec_depend>
+  <exec_depend>tb3_sandbox_world</exec_depend>
+  <exec_depend>tb3_sensor_model</exec_depend>
 
   <!-- joy.py, stop.py and joy_launch.py -->
   <exec_depend>geometry_msgs</exec_depend>
