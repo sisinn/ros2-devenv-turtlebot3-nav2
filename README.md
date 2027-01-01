@@ -282,8 +282,8 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 
 ## 分かっている問題
 
-- Burgerで `depot` をSLAMで走ると、目的地に向かわずに失敗することがある（6回のうち1回）。経路の計画が `Failed to create a plan from potential` というエラーを繰り返す。原因は分かっていない。もう一度走らせる。
-- `use_camera:=True` で低い箱を避けながらSLAMで走ると、箱の手前で10秒ほど止まることがある（8回のうち5回）。その後は自動で走り直し、目的地に着く。原因は分かっていない。
+- `depot` をSLAMで走ると、経路の計画が `Failed to create a plan from potential` というエラーを繰り返し、目的地に着けないことがある（Burgerで42回のうち12回）。遠くの地図は、LiDARの光線がまばらで、空いた場所と未知の場所が細かく混ざる。Nav2の経路計画（NavFn）は、そこで経路を引けなくなることがある。設定を `use_astar: true` にしても直らない。もう一度走らせる。
+- SLAMでは、50cmほどの狭い隙間を通る経路と遠回りの経路が入れ替わり、数秒迷うことがある。地図の誤差で、通れるかどうかの判定が変わるためである。
 - PCのCPUに余裕がないと、センサーや位置の情報が遅れて、目的地が `FAILED` になることがある。ログには `Unable to transform goal pose into costmap frame` か `Failed to transform end pose to global frame` と出る。ほかの重い処理を止めてから、もう一度走らせる。
 - 起動の直後に、ノードの間の応答が失われることがある。`navigate.py` は、時間切れを設けて自動で送り直す。`did not become active` か `AMCL did not accept the initial pose` と表示して終わったときは、シミュレーションを起動し直す。
 - 実機、Joypadの実物、人や物が動く環境では、確かめていない。
