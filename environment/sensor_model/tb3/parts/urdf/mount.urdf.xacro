@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Fixes child to parent where the property calibration says,
+       which the kit loads from its calibration.yaml -->
+  <xacro:macro name="mount" params="parent child">
+    <xacro:property name="at" value="${calibration[parent][child]}"/>
+    <joint name="${child}_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${child}"/>
+      <origin xyz="${at['x']} ${at['y']} ${at['z']}"
+              rpy="${at['roll']} ${at['pitch']} ${at['yaw']}"/>
+    </joint>
+  </xacro:macro>
+</robot>

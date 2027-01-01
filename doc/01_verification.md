@@ -48,7 +48,7 @@ TurtleBot3の自律移動を試した結果と、見つかった問題をまと�
 
 4つ目は、ソースビルドへの移行を確認しているときに、地図ありの3回のうち1回で起きた。対策の後、地図ありを11回、SLAMを4回走らせ、通信の問題で止まったものはなかった。
 
-**未対策：Gazeboが起動の直後に終了することがある。** 上のSLAM 24回のうち1回と、地図あり11回のうち1回で起きた。`tb3_simulation_launch.py` が、ワールドのファイルを作り終えるのを待たずにGazeboを起動するためと考えられる。`navigate.py` は `did not become active` か `AMCL did not accept the initial pose` と表示して終了するので、シミュレーションを起動し直す。
+**Gazeboが起動の直後に終了することがある。** 2027年1月から、ワールドのファイルを作り終えてから起動する `nav2_launch.py` に替えた（[04](04_environment-model.md)）。次は、替える前の記録である。 上のSLAM 24回のうち1回と、地図あり11回のうち1回で起きた。`tb3_simulation_launch.py` が、ワールドのファイルを作り終えるのを待たずにGazeboを起動するためと考えられる。`navigate.py` は `did not become active` か `AMCL did not accept the initial pose` と表示して終了するので、シミュレーションを起動し直す。
 
 起動ファイルが「起動した」ことだけを信用せず、使う前に各ノードの状態を、時間切れを設けて確認する必要がある。
 

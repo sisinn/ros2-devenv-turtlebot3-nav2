@@ -1,0 +1,54 @@
+<?xml version="1.0"?>
+<!-- Camera RealSense R200, with the link camera_link. Only its depth is simulated,
+     and only with use_camera.
+     Made from files of nav2_minimal_tb3_sim (Apache-2.0), as is the mesh, which is by ROBOTIS. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Frames inside the camera. In an optical frame, z points ahead. -->
+  <xacro:macro name="inside" params="parent child xyz rpy">
+    <joint name="${child}_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${child}"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+    <link name="${child}"/>
+  </xacro:macro>
+
+  <xacro:macro name="r200" params="parent">
+    <xacro:mount parent="${parent}" child="camera_link"/>
+    <link name="camera_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="1.57 0 1.57"/>
+        <geometry><mesh filename="package://tb3_sensor_model/parts/meshes/r200.dae"/></geometry>
+      </visual>
+      <collision>
+        <origin xyz="0.003 0.065 0.007"/>
+        <geometry><box size="0.012 0.132 0.020"/></geometry>
+      </collision>
+    </link>
+    <xacro:inside parent="camera_link" child="camera_rgb_frame" xyz="0.005 0.018 0.013" rpy="0 0 0"/>
+    <xacro:inside parent="camera_rgb_frame" child="camera_rgb_optical_frame"
+                  xyz="0 0 0" rpy="-1.57 0 -1.57"/>
+    <xacro:inside parent="camera_link" child="camera_depth_frame"
+                  xyz="0.005 0.028 0.013" rpy="-1.57 0 -1.57"/>
+    <xacro:inside parent="camera_depth_frame" child="camera_depth_optical_frame"
+                  xyz="0 0 0" rpy="0 0 0"/>
+    <xacro:if value="$(arg use_camera)">
+      <!-- Gazebo looks along x, so the sensor is not in the optical frame itself -->
+      <gazebo reference="camera_link">
+        <sensor name="depth_camera" type="depth_camera">
+          <pose>0.005 0.028 0.013 0 0 0</pose>
+          <always_on>true</always_on>
+          <update_rate>5</update_rate>
+          <topic>/camera/depth/image_raw</topic>
+          <frame_id>camera_depth_optical_frame</frame_id>
+          <camera name="depth_camera">
+            <horizontal_fov>1.047</horizontal_fov>
+            <image><width>320</width><height>240</height></image>
+            <!-- [m]. With less, it would see its own case. -->
+            <clip><near>0.1</near><far>5.0</far></clip>
+          </camera>
+        </sensor>
+      </gazebo>
+    </xacro:if>
+  </xacro:macro>
+</robot>

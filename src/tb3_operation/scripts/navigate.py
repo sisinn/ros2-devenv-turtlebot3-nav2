@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 sisinn
 # SPDX-License-Identifier: Apache-2.0
-"""Drive the simulated TurtleBot3 through a few goals and check where it ends.
+"""Drive the simulated robot through the goals of its world and check where it ends.
 
 Nav2 reports success based on its own estimate of the position. This script
 also asks Gazebo for the real position, so a wrong estimate is noticed. The exit
@@ -22,11 +22,8 @@ from nav2_msgs.action import NavigateToPose
 from nav2_simple_commander.robot_navigator import BasicNavigator
 import rclpy
 from rclpy.action import ActionClient
+from tb3_operation import environment
 
-MODEL = 'turtlebot3_waffle'
-START = (-2.0, -0.5)
-# In the coordinates of the Gazebo world: across the pillars and back
-GOALS = [(0.55, -0.55), (0.0, 2.0), START]
 TOLERANCE_M = 0.35
 TIMEOUT_S = 90
 STARTUP_S = 90
@@ -38,7 +35,7 @@ ATTEMPTS = 5
 def real_position():
     """Return x and y of the robot in Gazebo."""
     out = subprocess.run(
-        ['gz', 'model', '-m', MODEL, '-p'],
+        ['gz', 'model', '-m', environment.ROBOT, '-p'],
         capture_output=True, text=True, timeout=20, check=True).stdout
     # The first bracketed triple is the position, the second the orientation
     match = re.search(r'\[\s*([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)\s*\]', out)
@@ -94,12 +91,12 @@ def connect():
     return nav
 
 
-def localize():
-    """Tell AMCL where the robot starts, until it answers with a position."""
+def localize(x, y):
+    """Tell AMCL where the robot starts on the map, until it answers with a position."""
     for attempt in range(1, ATTEMPTS + 1):
         nav = connect()
         for _ in range(10):
-            nav.setInitialPose(pose(nav, *START))
+            nav.setInitialPose(pose(nav, x, y))
             begin = time.monotonic()
             while time.monotonic() - begin < 1:
                 rclpy.spin_once(nav, timeout_sec=0.2)
@@ -170,14 +167,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--slam', action='store_true',
                         help='the map is built while driving')
+    parser.add_argument('--world-model', default=environment.DEFAULTS['world_model'],
+                        help='the same as for the launch file (default: %(default)s)')
     args = parser.parse_args()
+    try:
+        world = environment.load_world(args.world_model)
+    except ValueError as error:
+        parser.error(str(error))
+    # In the coordinates of the Gazebo world
+    start, goals = world['start'], world['goals']
 
     # Last resort: end the process instead of waiting forever
-    signal.alarm(2 * STARTUP_S + ATTEMPTS * (ANSWER_S + 10) + len(GOALS) * (TIMEOUT_S + 90))
+    signal.alarm(2 * STARTUP_S + ATTEMPTS * (ANSWER_S + 10) + len(goals) * (TIMEOUT_S + 90))
 
     rclpy.init()
-    # SLAM starts its map at the robot, the finished map uses the world origin
-    origin = START if args.slam else (0.0, 0.0)
+    # SLAM starts its map at the robot
+    origin = start if args.slam else world['map_origin']
     if args.slam:
         wait_active('/slam_toolbox', activate=True)
         wait_active('/bt_navigator')
@@ -185,11 +190,11 @@ def main():
     else:
         # Nav2 finishes starting only when it knows the position
         wait_active('/amcl')
-        nav = localize()
+        nav = localize(start[0] - origin[0], start[1] - origin[1])
         wait_active('/bt_navigator')
 
     failed = 0
-    for x, y in GOALS:
+    for x, y in goals:
         begin = time.monotonic()
         result = drive(nav, x - origin[0], y - origin[1])
         real = real_position()
