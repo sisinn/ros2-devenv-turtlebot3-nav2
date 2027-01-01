@@ -50,14 +50,16 @@ Nav2、SLAM、TurtleBot3のモデルを、aptではなくソースコードか�
 
 ## 3. フォルダの構成
 
-`ros-sandbox-system` の `doc/development.md` に書かれた構成に従う。このリポジトリを、使うリポジトリの一覧と設計を持つ「システムリポジトリ」とし、ROSのパッケージは入れない。
+`ros-sandbox-system` の `doc/development.md` に書かれた構成に従う。このリポジトリを、使うリポジトリの一覧と設計を持つ「システムリポジトリ」とし、ROSのパッケージは原則として入れない。例外は `tb3_operation` だけである（この章の最後）。
 
 ```
 <作業フォルダ>/
 ├ ros2-devenv/                        共通のDocker環境
 ├ ros2-devenv-turtlebot3-nav2/        システムリポジトリ（ここ）
+│  └ src/tb3_operation/               走行と操作のためのパッケージ
 └ ros_ws/
    ├ src/
+   │  ├ bringup/tb3_operation/        上のパッケージを、コンテナの中でマウントする
    │  ├ localization/slam_toolbox/
    │  ├ planning/navigation2/
    │  └ simulation/nav2_minimal_turtlebot_simulation/
@@ -71,6 +73,8 @@ Nav2、SLAM、TurtleBot3のモデルを、aptではなくソースコードか�
 **変更を残す方法**：他者のリポジトリには直接pushできない。手元で試すだけなら `ros_ws` を編集すればよい。残すときはフォークを作り、`ws.repos` の `url` と `version` を変える。まだフォークは作っていない。
 
 **新しく作るパッケージ**：ノードやメッセージの定義は、役割ごとに独立したリポジトリを作り、`ws.repos` に加える。
+
+**例外の `tb3_operation`**：走行の判定と手動操作のためのパッケージで、このリポジトリの `src/` に置く。小さなパッケージで、この環境と一緒に変わるため、1つのコミットで管理できるほうがよい。`ros_ws` に直接置くと、Gitで管理されない。イメージに入れると、1行直すたびにイメージの作り直しになる。そこで `compose.yaml` で `/ws/src/bringup/` の下にマウントし、ほかのパッケージと同じようにビルドする。実機など、ほかのシステムでも使うようになったら、独立したリポジトリに移す。
 
 ---
 

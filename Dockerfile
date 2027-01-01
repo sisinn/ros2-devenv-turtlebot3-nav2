@@ -38,8 +38,15 @@ RUN apt-get update \
         ros-lyrical-test-msgs \
     && rm -rf /var/lib/apt/lists/*
 
+# Manual operation. Separate, so that the packages above stay as they are and the
+# workspace does not need a new build.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ros-lyrical-joy-linux \
+        ros-lyrical-teleop-twist-joy \
+        ros-lyrical-twist-mux \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --chmod=644 colcon-defaults.yaml /usr/local/share/colcon-defaults.yaml
 ENV COLCON_DEFAULTS_FILE=/usr/local/share/colcon-defaults.yaml
 USER ubuntu
-
-COPY --chmod=755 navigate.py /usr/local/bin/tb3-navigate

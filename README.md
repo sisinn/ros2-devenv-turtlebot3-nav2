@@ -20,10 +20,18 @@ Nav2、SLAM、ロボットのモデルは、直したり、機能やデバッグ
 ├ ros2-devenv-turtlebot3-nav2/
 └ ros_ws/
    ├ src/<役割>/<リポジトリ>/      場所は ws.repos で決まる
+   ├ src/bringup/tb3_operation/    コンテナの中でだけ、このリポジトリの src/tb3_operation/ が見える
    └ build/、install/、log/
 ```
 
-`ros2-devenv` のREADMEに従って `.env` を用意し、`docker compose build` でイメージ `ros-dev:lyrical` を作る。その後、このリポジトリで次を実行する（`setup.sh` には [uv](https://docs.astral.sh/uv/) が必要）。
+`ros2-devenv` のREADMEに従って `.env` を用意し、`docker compose build` でイメージ `ros-dev:lyrical` を作る。
+`setup.sh` は [uv](https://docs.astral.sh/uv/) の `uvx` を使う。`uvx --version` がエラーになるPCでは、次でインストールし、端末を開き直す。コンテナの中ではなく、PCに入れる。
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+その後、このリポジトリで次を実行する。
 
 ```bash
 cp ../ros2-devenv/.env .env
@@ -55,8 +63,8 @@ docker compose exec dev ros-env ros2 launch nav2_bringup tb3_simulation_launch.p
 端末2で、走らせて判定する。
 
 ```bash
-docker compose exec dev ros-env tb3-navigate           # 地図あり
-docker compose exec dev ros-env tb3-navigate --slam    # SLAM
+docker compose exec dev ros-env ros2 run tb3_operation navigate.py           # 地図あり
+docker compose exec dev ros-env ros2 run tb3_operation navigate.py --slam    # SLAM
 ```
 
 目的地ごとに、結果が1行ずつ表示される。
@@ -73,6 +81,68 @@ OK goal=(0.55, -0.55) real=(0.38, -0.49) error=0.18m time=7s nav2=SUCCEEDED
 docker compose down
 ```
 
+## 手動で操作する
+
+Joypadで操作する。Joypadがなければ、キーボードがJoypadの代わりになる。
+
+**Joypadを使う準備**：キーボードで操作するなら、この準備は要らない。
+
+JoypadをPCにつなぎ、`.env` を次のように変えて `docker compose up -d` を実行する。`COMPOSE_FILE` は、今の値の末尾に `:compose.joy.yaml` を加える。
+
+```bash
+COMPOSE_FILE=<今の値>:compose.joy.yaml    # 行がなければ compose.yaml:compose.joy.yaml
+JOY_GID=994                    # stat -c %g /dev/input/js0 の結果
+# JOY_DEVICE=/dev/input/js1    # js0でないとき
+```
+
+`compose.joy.yaml` を加えたままJoypadを外すと、コンテナが起動しない。Joypadを使わないときは、`COMPOSE_FILE` から外す。つなぎ直したときは、`docker compose up -d --force-recreate` を実行する。
+
+この環境をIncusのコンテナの中で動かしている場合は、先に物理PCで次を実行し、Joypadをコンテナに渡す。`gid` は、Incusのコンテナの中の `input` グループの番号（`getent group input`）にする。
+
+```bash
+incus config device add <コンテナ名> joypad unix-char source=/dev/input/js0 path=/dev/input/js0 gid=<番号> mode=0660 required=false
+```
+
+この場合は `JOY_DEVICE` を使えない。`js0` でないときは、上の `source` だけを変える。
+
+**起動と操作**：端末1では、上の `tb3_simulation_launch.py` の代わりに、次のどちらかを起動する。
+
+```bash
+# 手動だけ（Nav2なし）
+docker compose exec dev ros-env ros2 launch tb3_operation manual_launch.py headless:=False
+
+# 自律走行に手動で割り込む（Nav2あり）
+docker compose exec dev ros-env ros2 launch tb3_operation nav2_teleop_launch.py headless:=False slam:=True
+```
+
+- `manual_launch.py` の引数は、`headless` と `use_rviz` だけである。画面なしで動かすときは `headless:=True use_rviz:=False` を付ける。地図は作らず、`navigate.py` も使えない。
+- `nav2_teleop_launch.py` の引数は、`tb3_simulation_launch.py` と同じである。
+- `tb3_simulation_launch.py` のままでは、`joy.py` で操作しても無視される。エラーも出ない。
+- `tb3_simulation_launch.py` と `joy_launch.py` を別々に起動しない。Nav2と手動の指令が混ざり、動きが不安定になる。
+
+端末2で次を実行する。上の準備でコンテナに渡したJoypadがあればそれを、なければキーボードを使う。`--keyboard` を付けると、必ずキーボードを使う。
+
+```bash
+docker compose exec dev ros-env ros2 run tb3_operation joy.py
+```
+
+| Joypad | キーボード | 動き |
+|---|---|---|
+| LB（L1）を押しながら左スティック | `u` `i` `o` / `j` `l` / `m` `,` `.` を押し続ける | 最大0.15m/s |
+| RB（R1）を押しながら左スティック | Shiftと一緒に押し続ける | 最大0.26m/s |
+| ボタンを離す | キーを離す。ほかのキーを押すと、すぐに止まる | 止まる |
+
+- `nav2_teleop_launch.py` では、自律走行の途中でも割り込める。手を離すと、自律走行に戻る。操作している間も `navigate.py` の制限時間（1か所90秒）は進み、過ぎるとその目的地は `TIMEOUT` になる。
+- **手動のときは、障害物の手前で止まらない。** Nav2の衝突防止は、自律走行だけに効く。
+- 操作の途中で `joy.py` が強制終了したり、信号が途切れたりしても、0.5秒ほどで止まる。自律走行の途中なら、自律走行に戻る。
+- 実機など、ロボットを別に起動してNav2なしで動かす構成では、`joy_launch.py` だけを起動する。操作は同じである。指令には、標準でPCの時刻が付く。シミュレーションの時刻にそろえるときは、`joy_launch.py` に `use_sim_time:=True`、`joy.py` に `--use-sim-time` を付ける。
+
+```bash
+docker compose exec dev ros-env ros2 launch tb3_operation joy_launch.py
+```
+
+速度とボタンの番号は `src/tb3_operation/config/teleop.yaml` にある。変えたら、起動し直す。
+
 ## ソースを変える
 
 `ros_ws/src/` のファイルを、PCのエディタで直接編集できる。次のコマンドは、`docker compose exec dev bash` で入ったコンテナの中で実行する。
@@ -82,7 +152,8 @@ colcon build --packages-select nav2_controller            # 変えたパッケ�
 colcon build --packages-above nav2_util                   # それを使うものもビルドする
 ```
 
-- Pythonと起動ファイルの変更は、ビルドし直さなくても反映される。ファイルを加えたときは、ビルドし直す。
+- このリポジトリの `src/tb3_operation/` も、コンテナの中では `/ws/src/bringup/tb3_operation/` にあり、同じようにビルドできる。PCでは `ros_ws` の側は空に見えるので、`src/tb3_operation/` を編集する。
+- Python、起動ファイル、設定（YAML）の変更は、ビルドし直さなくても反映される。ファイルを加えたときは、ビルドし直す。
 - ヘッダーやメッセージの定義を変えたときは、2つ目の方法を使う。
 - ビルドの後、シミュレーションを起動し直す。
 
@@ -118,13 +189,20 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 | `setup.sh` | `ros_ws` を作り、`ws.repos` のリポジトリを取得する |
 | `Dockerfile` | 共通イメージに、ビルドと実行に必要なパッケージを加える |
 | `colcon-defaults.yaml` | `colcon` の標準の設定。イメージに入る |
-| `navigate.py` | 目的地を回り、結果を判定する。コンテナの中では `tb3-navigate` |
-| `compose*.yaml` | 画面やGPUの設定を `ros2-devenv` から読み込む |
+| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。ノードとtopicの図は [中のREADME](src/tb3_operation/README.md) にある。次の6行はその中のファイル |
+| `scripts/navigate.py` | 目的地を回り、結果を判定する |
+| `launch/joy_launch.py`、`config/teleop.yaml` | `/joy` をロボットの速度に変えるノードの起動と、その設定。Nav2は要らない |
+| `launch/manual_launch.py`、`config/manual.rviz` | Nav2なしのシミュレーションと `joy_launch.py` をまとめて起動する。RVizの表示の設定 |
+| `launch/nav2_teleop_launch.py` | Nav2のシミュレーションと `joy_launch.py` をまとめて起動する |
+| `scripts/joy.py` | Joypadかキーボードの操作を `/joy` に送る |
+| `scripts/stop.py` | 速度0を送り続ける。ほかの指令が途切れたときに、ロボットを止めるため |
+| `compose.joy.yaml` | Joypadをコンテナに渡す |
+| そのほかの `compose*.yaml` | 画面やGPUの設定を `ros2-devenv` から読み込む |
 
-目的地を変えるときは、`navigate.py` の `GOALS` を直し、`docker compose build` と `docker compose up -d` をやり直す。
+目的地を変えるときは、`src/tb3_operation/scripts/navigate.py` の `GOALS` を直し、実行し直す。
 
 シミュレーションの起動には、Nav2に付属する `tb3_simulation_launch.py` を使っている。
-確認の結果と、見つかった問題は [doc/01_verification.md](doc/01_verification.md)、ソースからビルドする構成の理由は [doc/02_source-build-plan.md](doc/02_source-build-plan.md) にある。
+確認の結果と、見つかった問題は [doc/01_verification.md](doc/01_verification.md)、ソースからビルドする構成の理由は [doc/02_source-build-plan.md](doc/02_source-build-plan.md)、手動で操作する構成の理由は [doc/03_manual-operation.md](doc/03_manual-operation.md) にある。
 
 ## ライセンス
 
