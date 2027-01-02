@@ -47,4 +47,9 @@ RUN apt-get update \
         ros-lyrical-twist-mux \
     && rm -rf /var/lib/apt/lists/*
 
+# Connection to a real robot. See compose.remote.yaml.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ros-lyrical-rmw-zenoh-cpp \
+    && rm -rf /var/lib/apt/lists/*
+
 USER ubuntu

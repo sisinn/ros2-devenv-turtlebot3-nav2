@@ -63,7 +63,8 @@ def nav2(context):
     # Only a parameter is changed. With SetRemap for a single node, the global
     # costmap no longer received the map.
     environment.merge(params, {'collision_monitor': {'ros__parameters': {
-        'cmd_vel_out_topic': LaunchConfiguration('cmd_vel_out_topic').perform(context)}}})
+        'cmd_vel_out_topic': LaunchConfiguration('cmd_vel_out_topic').perform(context)
+        or platforms.nav2_speed_topic(context)}}})
     handle, params_file = tempfile.mkstemp(prefix='nav2_', suffix='.yaml')
     with os.fdopen(handle, 'w') as file:
         yaml.safe_dump(params, file)
@@ -107,8 +108,9 @@ def generate_launch_description():
             default_value=os.path.join(BRINGUP, 'params', 'nav2_params.yaml'),
             description='Parameters of Nav2, before config/nav2.yaml, the body and '
                         'the sensors replace some'),
-        DeclareLaunchArgument('cmd_vel_out_topic', default_value='cmd_vel',
-                              description='Where Nav2 sends its speed'),
+        DeclareLaunchArgument('cmd_vel_out_topic', default_value='',
+                              description='Where Nav2 sends its speed. By default, what the '
+                                          'platform needs'),
         OpaqueFunction(function=check),
         OpaqueFunction(function=platforms.start),
         OpaqueFunction(function=rviz),

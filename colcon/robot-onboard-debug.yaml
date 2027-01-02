@@ -1,0 +1,31 @@
+# Defaults for colcon with PROFILE=robot-onboard-debug: Nav2 and the drivers in the
+# robot, to find bugs.
+# Options on the command line win.
+build:
+  # Only these folders are searched. See core.yaml.
+  base-paths: &paths
+    - /ws/src/bringup
+    - /ws/src/environment
+    - /ws/src/localization
+    - /ws/src/perception
+    - /ws/src/planning
+    - /ws/src/robot/tb3_robot
+    - /ws/src/robot/turtlebot3/turtlebot3_node
+  # No symlink-install, so that install/ alone can be copied to the robot
+  # Together with MAKEFLAGS in the compose file, this limits memory and CPU
+  parallel-workers: 4
+  # Tests of Nav2 as a whole, which need more packages than the image has
+  packages-skip: [nav2_system_tests]
+  cmake-args:
+    # Nearly as fast as release, with asserts, and gdb shows the source. With -O0, Nav2
+    # could be too slow for its control loop.
+    - -DCMAKE_BUILD_TYPE=RelWithDebInfo
+    - "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -g -fno-omit-frame-pointer"
+    - "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g -fno-omit-frame-pointer"
+    # slam_toolbox always builds as Release
+    - "-DCMAKE_CXX_FLAGS_RELEASE=-O2 -g -fno-omit-frame-pointer"
+    - -DBUILD_TESTING=OFF
+test:
+  base-paths: *paths
+  packages-skip: [nav2_system_tests]
+  return-code-on-test-failure: true

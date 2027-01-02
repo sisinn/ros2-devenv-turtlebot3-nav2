@@ -54,6 +54,10 @@ services:
         source: ./src/tb3_gazebo
         target: /ws/src/simulation/tb3_gazebo
         bind: {create_host_path: false}
+      - type: bind
+        source: ./src/tb3_robot
+        target: /ws/src/robot/tb3_robot
+        bind: {create_host_path: false}
 
 volumes:
   home:

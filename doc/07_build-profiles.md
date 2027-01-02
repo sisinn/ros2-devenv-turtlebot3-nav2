@@ -3,7 +3,7 @@
 シミュレータなし、異なるシミュレータ、実機のデバッグとリリースを切り替えるための構成と、進み具合をまとめる。使い方は [README](../README.md) にある。
 
 - 時期：2027年1月
-- 状態：手順1（`core` と `gazebo`）と手順2（`loopback`）を実装した。実機と箱庭のプロファイルは、まだない（5節）
+- 状態：手順1から3を実装した。実機のプロファイルは、実機とarm64では確かめていない。箱庭のプロファイルは、まだない（5節）
 
 ---
 
@@ -25,10 +25,11 @@
 ```mermaid
 flowchart LR
     gazebo["tb3_gazebo"] -->|依存| operation["tb3_operation"]
-    robot["tb3_robot（予定）"] -.->|依存| operation
+    robot["tb3_robot"] -->|依存| operation
     hakoniwa["tb3_hakoniwa（予定）"] -.->|依存| operation
     operation -->|依存| nav2["Nav2、SLAM"]
     operation -. "platform で指定されたときだけ、名前で探す" .-> gazebo
+    operation -. "同じ" .-> robot
 ```
 
 `tb3_operation` は、シミュレータの名前を `package.xml` に書かない。`platform` で選べるものは、`tb3_operation/platforms.py` の表にある。
@@ -37,22 +38,29 @@ flowchart LR
 
 ---
 
-## 3. 実機のプロファイル（予定）
+## 3. 実機のプロファイル
 
-Nav2をPCで動かす場合と、ロボットで動かす場合の両方を、プロファイルで切り替えられるようにする。
+Nav2をPCで動かす場合と、ロボットで動かす場合の両方を、プロファイルで切り替える。
 
 | `PROFILE` | Nav2を動かす場所 | 最適化 | `platform` |
 |---|---|---|---|
-| `robot-pc-debug` | PC（x86_64） | `-O2 -g`、`assert` は有効 | `none` |
-| `robot-pc-release` | PC（x86_64） | `-O3 -DNDEBUG`、デバッグ情報なし | `none` |
+| `robot-pc-debug` | PC（x86_64） | `-O2 -g`、`assert` は有効 | `remote` |
+| `robot-pc-release` | PC（x86_64） | `-O3 -DNDEBUG`、デバッグ情報なし | `remote` |
 | `robot-onboard-debug` | ロボット（arm64） | `-O2 -g`、`assert` は有効 | `real` |
 | `robot-onboard-release` | ロボット（arm64） | `-O3 -DNDEBUG`、デバッグ情報なし | `real` |
-| `robot-driver` | `robot-pc-*` のときに、ロボット側で使う。Nav2は含まない | `-O3 -DNDEBUG` | `real` |
+| `robot-driver` | `robot-pc-*` のときに、ロボット側で使う。Nav2は含まない | `-O3 -DNDEBUG` | `tb3_robot` を直接起動する |
+
+| 決めたこと | 理由 |
+|---|---|
+| ロボットの中では、ソースをビルドしない。PCでarm64用にビルドし、`install/` だけを運ぶ | ロボットでは、メモリと時間が足りない |
+| ロボットで使うプロファイルは `symlink-install` を外す | リンクの先の `src/` と `build/` を運ばずに済む |
+| 無線は `rmw_zenoh_cpp` を使う。PCとロボットのそれぞれでルーターを動かし、PCからロボットの7447番につなぐ | 同じLANの中でも、DDSの自動発見（マルチキャスト）は、コンテナのネットワークの外に届かない。`ros2-devenv` は `network_mode: host` を使わない方針である |
+| `platform` を、`none` と `remote` に分ける | `remote` では、Nav2の指令を `/cmd_vel` ではなく `/cmd_vel_auto` に送る。ロボットの中の `twist_mux` と `stop.py` を必ず通すためである |
+| `compose.robot.yaml` と `Dockerfile.robot` は、`ros2-devenv` を使わない | 共通イメージにはGazeboが入っている。ロボットに置くものも減る |
+| `turtlebot3_node` は、ソースの `2.4.1` をビルドする | aptの `2.4.0` は、`libturtlebot3_node_lib.so` がパッケージに入っておらず、起動しない |
+| 車輪の間隔と半径は、URDFから読む | 同じ値を2か所に書かない |
 
 - デバッグ用でも `-O0` にしないのは、制御の周期に間に合わないおそれがあるためである。
-- リリース用は `symlink-install` を外し、`install/` だけを運べるようにする。小さな試作では、リンクが0個になることを確かめた。
-- `robot-pc-*` では、ロボット側で、車体のドライバ（車輪、IMU、オドメトリ）、LiDARのドライバと補正、`robot_state_publisher`、指令が途切れたときの停止を動かす。無線が切れたときに止まれるようにするためである。
-- `turtlebot3_node` と `coin_d4_driver`（LDS-03）は、aptにamd64用とarm64用の両方がある。Nav2も、同じ版 `1.5.4` がarm64用のaptにある。
 
 **IMUの扱い**
 
@@ -61,17 +69,24 @@ IMUは、ロボットの基板（OpenCR）に載っている。どの実機の�
 - `turtlebot3_node` は、標準の設定（`use_imu: true`）で、向きをIMUから、進んだ距離を車輪から求めて `/odom` を作る。`/joint_states` と `/imu` の時刻をそろえて計算するので、この計算はロボットの中で済ませ、PCには `/odom` を送る。
 - Gazeboの `/odom` も、`tb3_gazebo` の `imu_odometry_node` で同じ計算をする。ただし、GazeboのIMUの向きは真の値で、実機のようなずれはない（[05](05_gazebo-to-ros.md) の4章）。
 - 座標系の名前は、どちらも `imu_link` である。取り付け位置は `sensor_model` の `calibration.yaml` を使う。TFの親が2つにならないように、`turtlebot3_bringup` の `robot_state_publisher` は起動しない。
-- 手順3で、`/imu` の頻度と `imu_link` のTF、その場で旋回したときの `/odom` の向きを、実機で確かめる。
+- 実機で、`/imu` の頻度と `imu_link` のTF、その場で旋回したときの `/odom` の向きを、実機で確かめる。
 
-`turtlebot3_node` の動きは、ROBOTISのソース（`68c1092`、`humble` ブランチ）を読んで確かめた。aptの `2.4.0` とは比べていない。
+`turtlebot3_node` の動きは、ROBOTISのソース `2.4.1` を読んで確かめた。
+
+**実機がないと確かめられないこと**
+
+- [ ] arm64でのビルドと、ロボットのコンピュータでの実行（CPU、メモリ、Nav2の制御の周期）
+- [ ] 本物のOpenCRとLDS-03との接続。デバイスの名前と権限
+- [ ] LiDARの0度の向きと、`base_scan` の向きが合っているか。壁の前に置き、RVizで見る
+- [ ] `/odom` の向きと距離。1m進めて、1周回して測る
+- [ ] 無線での遅れと、途切れの多さ。切れたときに止まるか
+- [ ] `twist_mux` やドライバのプログラムが落ちたとき、OpenCRが自分で止まるか
+- [ ] PCとロボットの時刻のずれ
 
 **まだ決めていないこと**
 
 - シミュレーションのIMUの向きに、実機のようなずれを加えるか。大きさを、先に実機で測る
-
-- arm64用に、変更したNav2をビルドする方法。ロボットの中では、メモリが足りないおそれがある
-- コンテナと、ロボットのROS 2との通信。`ros2-devenv` は `network_mode: host` を使わない方針である
-- 無線が切れたときに、ロボットが実際に止まるか
+- `tb3_waffle` の `nav2.yaml` の速度の上限（0.5m/s）を、実機の0.26m/sに下げるか。シミュレーションの速さも変わる
 
 ---
 
@@ -123,6 +138,28 @@ IMUは、ロボットの基板（OpenCR）に載っている。どの実機の�
 - 走行は、それぞれ1回である。`core` でのビルドからの確認と、RVizの表示の確認はしていない。
 - 位置の判定は、Nav2の報告だけにした。Nav2が使う位置そのものがシミュレータの位置なので、比べても誤りは見つからない。
 
+**実機のプロファイル（代役での確認）**
+
+本物の `turtlebot3_node` と `coin_d4_driver` を、OpenCRとLDS-03の通信をまねるプログラムに、疑似シリアルでつないだ。まねたロボットは、4m四方の何もない部屋を走る。すべてamd64である。
+
+| 項目 | 結果 |
+|---|---|
+| `robot-driver` のビルド | 8パッケージ、38秒。`install` は7.3MB |
+| `robot-onboard-release` のビルド（ほかのビルドと同時） | 53パッケージ、10分4秒（後で加えた `turtlebot3_node` を除く）。`install` は229MBで、リンクは0個 |
+| `robot-pc-debug` のビルド（ほかのビルドと同時） | 52パッケージ、12分17秒 |
+| topicの頻度 | `/odom`、`/imu`、`/joint_states` は20Hz、`/scan_raw` と `/scan` は10Hz |
+| 歪みの補正。1.5rad/sで旋回中の、点群と壁のずれ | `/scan_raw` は6.8cm、`/scan` は0.8cm |
+| 車輪を1割滑らせて2周した後の、`/odom` の向き | 誤差0.00度。IMUが使われている |
+| PCの `robot-pc-debug` から、Zenoh越しにSLAMで走る | 3か所すべてに到着 |
+| `robot-onboard-release` のコンテナ1つの中で、ドライバ、SLAM、Nav2を動かす | 3か所すべてに到着。ずれ0.13〜0.27m（Nav2の許容値は0.25m）。メモリ約0.4GB |
+| 走行中に通信を5秒切る | 切ってから0.5秒で止まった。戻すと走り直し、到着した |
+| 通信が戻ったときの、古い指令 | まとめて届くが、4ミリ秒で最新の指令になった |
+| PCの `/joy` で手動操作 | 0.5m進み、離すと止まった |
+| arm64用のaptのパッケージ | 必要なものは、すべてそろう。中身は動かしていない |
+
+- まねたロボットには、滑りのほかの誤差がない。実機の精度は分からない。
+- 走行は、それぞれ1回か2回である。`robot-pc-release` と `robot-onboard-debug` は、ビルドしていない。
+
 ---
 
 ## 5. 進める順番
@@ -131,5 +168,5 @@ IMUは、ロボットの基板（OpenCR）に載っている。どの実機の�
 |---|---|---|
 | 1 | プロファイルの仕組み、パッケージの分割、`platform` の引数、`use_sim_time` の自動の設定 | 完了 |
 | 2 | Nav2に付属の簡易シミュレータ（`nav2_loopback_sim`）を `platform` に加える | 完了 |
-| 3 | 実機のプロファイル、`tb3_robot`（車輪、IMU、LiDARのドライバとTF）、通信 | これから |
+| 3 | 実機のプロファイル、`tb3_robot`（車輪、IMU、LiDARのドライバとTF）、通信 | 実装は完了。実機とarm64では未確認 |
 | 4 | 箱庭（MuJoCo、Godot）との中継と、`hakoniwa` のプロファイル | これから |

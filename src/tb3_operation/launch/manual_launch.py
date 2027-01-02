@@ -10,9 +10,8 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.conditions import IfCondition
-from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from tb3_operation import platforms
@@ -30,7 +29,6 @@ def rviz(context):
 
 
 def generate_launch_description():
-    launch = os.path.join(get_package_share_directory('tb3_operation'), 'launch')
     return LaunchDescription([
         *platforms.arguments(),
         DeclareLaunchArgument('use_camera', default_value='False',
@@ -38,7 +36,6 @@ def generate_launch_description():
         DeclareLaunchArgument('use_rviz', default_value='True',
                               description='Show the robot and its laser scan in RViz'),
         OpaqueFunction(function=platforms.start),
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(os.path.join(launch, 'joy_launch.py'))),
+        OpaqueFunction(function=platforms.joy),
         OpaqueFunction(function=rviz),
     ])

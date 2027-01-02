@@ -22,8 +22,8 @@ Nav2、SLAM、ロボットのモデルは、直したり、機能やデバッグ
 | `gazebo`（標準） | `gazebo`（標準） | Gazebo | 同じPC | 使える |
 | `gazebo` か `core` | `loopback` | Nav2に付属の簡易シミュレータ | 同じPC | 使える |
 | `core` | `none` | 別に動かしたもの | このPC | 使える |
-| `robot-pc-debug`、`robot-pc-release` | `none` | 実機。ロボットでは `robot-driver` を使う | PC | 予定 |
-| `robot-onboard-debug`、`robot-onboard-release` | `real` | 実機 | ロボットの中 | 予定 |
+| `robot-pc-debug`、`robot-pc-release` | `remote` | 実機。ロボットでは `robot-driver` を使う | PC | 実機では未確認 |
+| `robot-onboard-debug`、`robot-onboard-release` | `real` | 実機 | ロボットの中 | 実機では未確認 |
 
 箱庭（`hakoniwa`）も、ロボットの側として加える予定である。
 
@@ -118,20 +118,20 @@ flowchart LR
     classDef ext fill:#eceff1,stroke:#78909c,color:#000
 ```
 
-### 実機、Nav2はPC（`PROFILE=robot-pc-*`、予定）
+### 実機、Nav2はPC（`PROFILE=robot-pc-*`、`platform:=remote`）
 
 歪みの補正と、指令が途切れたときの停止は、ロボットの中で動かす。無線が切れても、止まれるようにするためである。
 
 ```mermaid
 flowchart LR
-    subgraph pc["PC：PROFILE=robot-pc-*、platform:=none"]
+    subgraph pc["PC：PROFILE=robot-pc-*、platform:=remote"]
         nav2["Nav2、SLAM"]:::ext
         navigate["navigate.py"]:::own
         navigate -->|目的地| nav2
     end
     data(["/scan、/odom、TF"])
     auto(["/cmd_vel_auto"])
-    subgraph robot["ロボット：PROFILE=robot-driver、platform:=real"]
+    subgraph robot["ロボット：PROFILE=robot-driver、tb3_robot"]
         lds["LiDAR<br>coin_d4_driver"]:::ext
         raw(["/scan_raw"])
         deskew["点群の歪みの補正<br>ros2_deskew_laser_scan"]:::own
@@ -150,9 +150,9 @@ flowchart LR
     classDef ext fill:#eceff1,stroke:#78909c,color:#000
 ```
 
-ドライバをまとめて起動するパッケージ `tb3_robot` と、PCとロボットの通信は、これから作る。
+ロボットの側は、`tb3_robot` の `robot_launch.py` がまとめて起動する。PCとロボットは、Zenoh（`rmw_zenoh_cpp`）の1本の接続でつながる。
 
-### 実機、Nav2もロボット（`PROFILE=robot-onboard-*`、予定）
+### 実機、Nav2もロボット（`PROFILE=robot-onboard-*`、`platform:=real`）
 
 すべてをロボットの中で動かすので、走行は無線に頼らない。PCは、表示と操作だけに使う。
 
@@ -185,6 +185,7 @@ flowchart LR
 | 起動ファイル、`navigate.py`、手動操作、Nav2の設定の変更 | このリポジトリの `src/tb3_operation/` | すべて |
 | Gazeboの起動、車輪とIMUのオドメトリ | このリポジトリの `src/tb3_gazebo/` | Gazebo |
 | 回りながら測るLiDAR | このリポジトリの `src/gazebo_turning_2dlidar_system/` | Gazebo |
+| 実機のドライバの起動と設定 | このリポジトリの `src/tb3_robot/` | 実機 |
 | 点群の歪みの補正 | [ros2_deskew_laser_scan](https://github.com/sisinn/ros2_deskew_laser_scan)（公開されているノードのフォーク） | Gazebo、実機 |
 | ワールド、車体、センサーの定義 | [model-definition-turtlebot3-nav2](https://github.com/sisinn/model-definition-turtlebot3-nav2) | すべて。ワールドの形は、Gazeboだけが使う |
 
@@ -200,6 +201,7 @@ flowchart LR
    ├ src/<役割>/<リポジトリ>/      場所は ws.repos で決まる
    ├ src/bringup/tb3_operation/    コンテナの中でだけ、このリポジトリの src/tb3_operation/ が見える
    ├ src/simulation/gazebo_turning_2dlidar_system/、tb3_gazebo/    同じように、このリポジトリの src/ の中が見える
+   ├ src/robot/tb3_robot/          同じように、このリポジトリの src/tb3_robot/ が見える
    ├ src/environment/              ワールド、車体、センサーの定義（model-definition-turtlebot3-nav2）
    ├ out/<プロファイル>/           ビルドの結果（build/、install/、log/）
    └ build/、install/、log/       いつも空。コンテナの中で、out/ の中のものが見える
@@ -232,8 +234,13 @@ docker compose exec dev ros-env colcon build       # 10分ほどかかる
 
 | `PROFILE` | ビルドするもの | 用途 |
 |---|---|---|
-| `gazebo`（標準） | すべて | Gazeboでのシミュレーション |
-| `core` | `ros_ws/src/simulation/` を除くすべて | シミュレータなしで、Nav2などをビルドする。ロボットは別に動かす |
+| `gazebo`（標準） | 実機のドライバを除くすべて | Gazeboでのシミュレーション |
+| `core` | `gazebo` から、`ros_ws/src/simulation/` を除いたもの | シミュレータなしで、Nav2などをビルドする。ロボットは別に動かす |
+| `robot-pc-debug`、`robot-pc-release` | `core` と同じ | 実機を、PCのNav2で動かす |
+| `robot-onboard-debug`、`robot-onboard-release` | `core` に、実機のドライバを加えたもの | 実機の中で、Nav2も動かす |
+| `robot-driver` | 実機のドライバと、点群の歪みの補正 | `robot-pc-*` のときに、ロボットで使う |
+
+`debug` は、`-O2` で最適化し、`assert` とデバッグ情報を残す。`release` は、`-O3` で最適化し、どちらも外す。`robot-onboard-*` と `robot-driver` は、次のコマンドではビルドしない。「実機で動かす」を見る。
 
 ```bash
 PROFILE=core docker compose up -d                  # コンテナが、このプロファイルのものに替わる
@@ -413,7 +420,7 @@ docker compose exec dev ros-env ros2 run tb3_operation joy.py
 - `nav2_teleop_launch.py` では、自律走行の途中でも割り込める。手を離すと、自律走行に戻る。操作している間も `navigate.py` の制限時間（1か所90秒）は進み、過ぎるとその目的地は `TIMEOUT` になる。
 - **手動のときは、障害物の手前で止まらない。** Nav2の衝突防止は、自律走行だけに効く。
 - 操作の途中で `joy.py` が強制終了したり、信号が途切れたりしても、0.5秒ほどで止まる。自律走行の途中なら、自律走行に戻る。
-- 実機など、ロボットを別に起動してNav2なしで動かす構成では、`joy_launch.py` だけを起動する。操作は同じである。指令には、標準でPCの時刻が付く。シミュレーションの時刻にそろえるときは、`joy_launch.py` に `use_sim_time:=True`、`joy.py` に `--use-sim-time` を付ける。
+- ロボットを別に起動してNav2なしで動かす構成（`platform:=none`）では、`joy_launch.py` だけを起動する。操作は同じである。指令には、標準でPCの時刻が付く。シミュレーションの時刻にそろえるときは、`joy_launch.py` に `use_sim_time:=True`、`joy.py` に `--use-sim-time` を付ける。
 
 ```bash
 docker compose exec dev ros-env ros2 launch tb3_operation joy_launch.py
@@ -453,6 +460,119 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 元に戻すときは、`colcon build --packages-select <パッケージ> --cmake-clean-cache` を実行する。
 
 **変更を残す**：`ros_ws` はGitで管理しない。変更を残すときは、元のリポジトリをGitHubでフォークしてブランチにpushし、`ws.repos` の `url` と `version` をそれに変える。`ros_ws/src/environment/` は自分たちのリポジトリなので、フォークせず、その中で `git switch main` を実行してから編集し、コミットしてpushする。新しいタグを付けたら、`ws.repos` の `version` をそれに変える。
+
+## 実機で動かす
+
+**実機では、まだ確かめていない。** 本物のドライバを、シリアル通信をまねるプログラムにつないで、PCの上で確かめた。arm64でのビルドと実行も、まだである。最初は、車輪を浮かせて試す。
+
+対象は、LiDARがLDS-03のTurtleBot3と、64ビットのOS（arm64）とDockerの入ったロボットのコンピュータである。PCとロボットを、同じネットワークにつなぐ。**ロボットの中では、ソースをビルドしない。** PCでビルドし、結果をコピーする。
+
+どこでNav2を動かすかで、使うプロファイルが変わる。
+
+| Nav2を動かす場所 | ロボットの `PROFILE` | PCの `PROFILE` |
+|---|---|---|
+| PC | `robot-driver` | `robot-pc-debug` か `robot-pc-release` |
+| ロボット | `robot-onboard-debug` か `robot-onboard-release` | 表示と操作だけに使うなら、どれでもよい。`core` など |
+
+### 1. ロボットのためにビルドする（PC）
+
+ロボットのCPUはPCと違うので、PCでarm64のプログラムを動かす設定（エミュレーション）を、先に入れる。PC全体の設定が変わり、PCを再起動すると元に戻る。
+
+```bash
+docker run --privileged --rm tonistiigi/binfmt --install arm64
+```
+
+その後、ロボットの `PROFILE` を指定して、イメージを作り、ビルドする。次は `robot-driver` の例である。
+
+```bash
+PROFILE=robot-driver docker compose -f compose.robot.yaml build build
+PROFILE=robot-driver docker compose -f compose.robot.yaml run --rm build
+```
+
+エミュレーションは遅い。`robot-driver` のソースは少ないが、`robot-onboard-*` はNav2全体をビルドするので、PC用のビルド（約10分）よりずっと長くかかる。
+
+### 2. ロボットを用意する（ロボット）
+
+はじめの1回だけ、このリポジトリを取得し、その中に次の内容の `.env` を作る。
+
+```bash
+COMPOSE_FILE=compose.robot.yaml
+PROFILE=robot-driver                  # または robot-onboard-debug、robot-onboard-release
+HOST_UID=1000                         # id -u の結果
+HOST_GID=1000                         # id -g の結果
+OPENCR_DEVICE=/dev/ttyACM0            # 車輪とIMUの基板
+LIDAR_DEVICE=/dev/ttyUSB0             # LiDAR
+```
+
+イメージを作る。aptのパッケージを入れるだけで、Nav2などのビルドはしない。
+
+```bash
+docker compose build robot
+```
+
+### 3. ビルドの結果をコピーして、起動する
+
+ビルドするたびに、PCでこのリポジトリのフォルダから、次を実行する。`<ロボット>` は `ユーザー名@アドレス` である。リポジトリを `~/work/` に置いた例なので、`ros_ws` がその隣になるように、コピー先を変える。
+
+```bash
+rsync -a --delete --mkpath ../ros_ws/out/robot-driver/install/ <ロボット>:work/ros_ws/out/robot-driver/install/
+```
+
+ロボットで、コンテナを起動する。コピーし直したときは、`--force-recreate` も付ける。
+
+```bash
+docker compose up -d robot
+```
+
+### 4. 走らせる
+
+**Nav2をPCで動かすとき**：ロボットで、ドライバを起動する。起動して5秒ほどは、IMUを調整しているので、ロボットを動かさない。
+
+```bash
+docker compose exec robot ros-env ros2 launch tb3_robot robot_launch.py body_model:=tb3_burger sensor_model:=tb3_burger_kit
+```
+
+PCの `.env` に次を加える。
+
+```bash
+COMPOSE_FILE=<今の値>:compose.remote.yaml
+ROBOT_ADDRESS=<ロボットのアドレス>
+PROFILE=robot-pc-debug
+```
+
+PCで、コンテナを起動してビルドし、Nav2を起動する。車体とセンサーは、ロボットと同じものを指定する。目的地は、RVizの `Nav2 Goal` で指定する。
+
+```bash
+docker compose build                               # イメージが、この機能より古いときだけ
+docker compose up -d
+docker compose exec dev ros-env colcon build
+docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py \
+  platform:=remote body_model:=tb3_burger sensor_model:=tb3_burger_kit slam:=True
+```
+
+**Nav2もロボットで動かすとき**：ロボットで、Nav2とドライバをまとめて起動する。
+
+```bash
+docker compose exec robot ros-env ros2 launch tb3_operation nav2_launch.py \
+  platform:=real body_model:=tb3_burger sensor_model:=tb3_burger_kit slam:=True use_rviz:=False
+```
+
+PCは、`PROFILE` のほかは上と同じ `.env` にして、表示だけをする。
+
+```bash
+docker compose exec dev ros-env bash -c \
+  'rviz2 -d $(ros2 pkg prefix --share nav2_bringup)/rviz/nav2_default_view.rviz'
+```
+
+どちらの場合も、PCから手動で割り込める。[手動で操作する](#手動で操作する) の `joy.py` を実行する。指令を切り替えるノードは、いつもロボットの中で動いているので、`nav2_teleop_launch.py` は要らない。
+
+- 地図を作ってから走るときは、自分の部屋をワールドとして加え、`slam:=True` の代わりに `world_model:=<名前>` を付ける。手順は [model-definition-turtlebot3-nav2](https://github.com/sisinn/model-definition-turtlebot3-nav2) の `add-model.md` にある。
+- **指令が途切れると、ロボットは約0.5秒で止まる。** 通信が戻ると、Nav2は目的地へ向かって、また走り出す。走らせたくないときは、先にNav2を止める。
+- **ロボットは、ポート7447で指令を受ける。認証も暗号化もない。** 同じネットワークの誰でもロボットを動かせるので、信用できるネットワークだけで使う。受けるアドレスは、ロボットの `.env` の `ROBOT_LISTEN=<アドレス>` で絞れる。
+- PCとロボットの時刻を、NTPで合わせておく。ずれていると、Nav2がセンサーの情報を捨てる。
+- `ROS_DOMAIN_ID` は、PCとロボットで同じ値にする。
+- **Waffleの実機では、先に速度の上限を下げる。** `tb3_waffle` の `config/nav2.yaml` は、シミュレーション用の0.5m/sになっている。実機の上限は0.26m/sである。`vx_max`、`vx_min`、`max_velocity`、`min_velocity` を変える。
+- シミュレーションに戻るときは、PCの `.env` から、加えた3行の変更を外す。
 
 ## 内部ネットワークへの接続を止める
 
@@ -499,6 +619,9 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 | `scripts/stop.py` | 速度0を送り続ける。ほかの指令が途切れたときに、ロボットを止めるため |
 | `src/tb3_gazebo/` | 指定したワールド、車体、センサーでGazeboを起動し、オドメトリを計算する。`tb3_operation` の起動ファイルが使う。[中のREADME](src/tb3_gazebo/README.md) |
 | `src/gazebo_turning_2dlidar_system/` | 回りながら測るLiDARを再現する、Gazeboのプラグイン。仕組みと設定は [中のREADME](src/gazebo_turning_2dlidar_system/README.md) にある |
+| `src/tb3_robot/` | 実機のドライバと、それと一緒に動かすものを起動する。[中のREADME](src/tb3_robot/README.md) |
+| `compose.robot.yaml`、`Dockerfile.robot` | 実機の中のコンテナと、そのためのビルド。単独で使い、`ros2-devenv` は要らない |
+| `compose.remote.yaml` | PCのコンテナを、実機につなぐ |
 | `compose.joy.yaml` | Joypadをコンテナに渡す |
 | そのほかの `compose*.yaml` | 画面やGPUの設定を `ros2-devenv` から読み込む |
 
@@ -506,10 +629,12 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 
 ## この構成にした理由
 
-- **ほかから取得してソースからビルドするのは、3つのリポジトリだけ**：直したくなるNav2、SLAM、ロボットのモデルに絞り、ROS 2本体とGazeboはaptのものを使う。共通のイメージをそのまま使え、ビルドも短い。
+- **シミュレーションのために、ほかから取得してソースからビルドするのは、3つのリポジトリだけ**：直したくなるNav2、SLAM、ロボットのモデルに絞り、ROS 2本体とGazeboはaptのものを使う。共通のイメージをそのまま使え、ビルドも短い。
 - **Nav2とSLAMは、aptでは入れない**：ビルドに失敗したときに、気付かずapt版で動くのを防ぐ。
 - **シミュレータに依存するパッケージを分ける**：シミュレータのない環境でも、同じ起動ファイルでNav2を動かせる。
 - **ビルドの結果を、プロファイルごとに分ける**：設定の違う結果が混ざらず、切り替えるたびに全体をビルドし直さずに済む。
+- **PCとロボットはZenohでつなぐ**：標準のDDSは、コンテナのネットワークの外にある相手を自動で見つけられない。Zenohは、ポートを1つ開くだけでつながる。
+- **実機の車輪のドライバ（`turtlebot3_node`）も、ソースからビルドする**：aptの2.4.0は、ライブラリが1つ足りず、起動しない。
 - **手動とNav2の指令は、`twist_mux` を通す**：2つの指令が混ざらない。どちらも途切れたら、速度0を送って止める。
 - **車体とセンサーを分け、取り付け位置はセンサー側に置く**：実機で校正した値を、1つのファイルで管理できる。
 - **ワールド、車体、センサーの定義は、別のリポジトリに置く**：この環境とは別に版を管理でき、ほかの環境からも使える。
@@ -525,7 +650,8 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
   - オドメトリを信じて直すので、車輪が滑ると、その分は直らない。動いている人や物の歪みも直らない。
   - 左に速く旋回している間は、正面の少し右に、最大で約11度の測れない範囲ができる。LiDARが1周する間に、車体が回るためである。
   - シミュレーションのLDS-03は、公式の仕様とドライバのソースに合わせたものである。形は、寸法だけを合わせた箱と円筒で、高さの内訳と回転軸の位置は推定である。
-- 実機、Joypadの実物、人や物が動く環境では、確かめていない。
+- `/cmd_vel` には、Nav2のドッキングと追従のノードも直接つながっている。この2つの機能を使うと、指令が `twist_mux` を通らない。使わなければ、何も送られない。
+- 実機、arm64、Joypadの実物、人や物が動く環境では、確かめていない。
 
 ## ライセンス
 

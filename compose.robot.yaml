@@ -1,0 +1,83 @@
+# The container in the real robot, and the one that builds for it on the PC. Use it
+# alone, with -f: it takes nothing from ros2-devenv. See README.md.
+name: tb3-robot
+
+x-common: &common
+  image: ros-tb3-${PROFILE:?robot-driver, robot-onboard-debug or robot-onboard-release}:lyrical
+  build:
+    context: .
+    dockerfile: Dockerfile.robot
+    target: ${PROFILE}
+  # That of the computer in the robot
+  platform: ${ROBOT_PLATFORM:-linux/arm64}
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  user: ${HOST_UID:-1000}:${HOST_GID:-1000}
+
+services:
+  # In the robot
+  robot:
+    <<: *common
+    environment: &environment
+      # For logs. This user may have no other folder.
+      HOME: /tmp
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+      RMW_IMPLEMENTATION: rmw_zenoh_cpp
+    restart: unless-stopped
+    shm_size: 1g
+    # Everybody who reaches this port can drive the robot. Use it only in a network that
+    # you trust.
+    ports: ["${ROBOT_LISTEN:-0.0.0.0}:${ROBOT_PORT:-7447}:7447"]
+    devices:
+      - ${OPENCR_DEVICE:-/dev/ttyACM0}:/dev/ttyACM0
+      - ${LIDAR_DEVICE:-/dev/ttyUSB0}:/dev/tb3_lidar
+    # dialout, which the serial ports belong to
+    group_add: ["20"]
+    volumes:
+      # Copied from the PC. Nothing is built here.
+      - type: bind
+        source: ${ROS_WS:-../ros_ws}/out/${PROFILE}/install
+        target: /ws/install
+        read_only: true
+        bind: {create_host_path: false}
+
+  # On the PC: docker compose -f compose.robot.yaml run --rm build
+  build:
+    <<: *common
+    profiles: [build]
+    command: [colcon, build]
+    environment:
+      <<: *environment
+      MAKEFLAGS: ${ROS_MAKEFLAGS:--j4}
+      COLCON_DEFAULTS_FILE: /colcon/${PROFILE}.yaml
+    volumes:
+      # The same as in compose.yaml
+      - type: bind
+        source: ${ROS_WS:-../ros_ws}
+        target: /ws
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ROS_WS:-../ros_ws}/out/${PROFILE}/build
+        target: /ws/build
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ROS_WS:-../ros_ws}/out/${PROFILE}/install
+        target: /ws/install
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ROS_WS:-../ros_ws}/out/${PROFILE}/log
+        target: /ws/log
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./colcon
+        target: /colcon
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./src/tb3_operation
+        target: /ws/src/bringup/tb3_operation
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./src/tb3_robot
+        target: /ws/src/robot/tb3_robot
+        bind: {create_host_path: false}

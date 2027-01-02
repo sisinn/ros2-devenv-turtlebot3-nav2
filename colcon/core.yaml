@@ -3,7 +3,7 @@
 build:
   # Without src/simulation. Skipping its packages instead does not work: colcon then
   # stops at nav2_bringup, which names them as dependencies. A new folder for a role
-  # below src has to be added here, and for the test below.
+  # below src has to be added in all files here that need it.
   base-paths: &paths
     - /ws/src/bringup
     - /ws/src/environment

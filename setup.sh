@@ -14,7 +14,7 @@ ws="${ROS_WS:-../ros_ws}"
 # compose.yaml mounts the packages in src on these folders, which stay empty here.
 # Without them, the container does not start.
 mkdir -p "$ws/src/bringup/tb3_operation" "$ws/src/simulation/gazebo_turning_2dlidar_system" \
-  "$ws/src/simulation/tb3_gazebo"
+  "$ws/src/simulation/tb3_gazebo" "$ws/src/robot/tb3_robot"
 # Results from before there were profiles are those of gazebo. Their paths in the
 # container stay the same, so they need no new build.
 if [ -d "$ws/install" ] && [ ! -e "$ws/out" ]; then
