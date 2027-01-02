@@ -42,3 +42,24 @@ slam="$ws/src/localization/slam_toolbox"
 if ! git -C "$slam" apply --reverse --check "$patch" 2>/dev/null; then
   git -C "$slam" apply "$patch"
 fi
+# Tell which repositories are not at the version in ws.repos. They are not switched
+# here, because somebody may be working in them.
+differs="$(awk '/^  [^ #].*:$/ {sub(/:$/, "", $1); name = $1} $1 == "version:" {print name, $2}' ws.repos |
+  while read -r name version; do
+    repo="$ws/src/$name"
+    # A version can also be a branch that is only on the server
+    wanted="$(git -C "$repo" rev-parse -q --verify "$version^{commit}" ||
+      git -C "$repo" rev-parse -q --verify "origin/$version^{commit}" || true)"
+    if [ "$(git -C "$repo" rev-parse HEAD)" != "$wanted" ]; then
+      echo "  $repo: $(git -C "$repo" describe --tags --always), ws.repos: $version"
+    fi
+  done)"
+if [ -n "$differs" ]; then
+  cat >&2 <<MESSAGE
+
+WARNING: not at the version in ws.repos, and left as they are:
+$differs
+If you did not intend this, save your changes there, then switch each of them and build:
+  git -C <folder> fetch --tags origin && git -C <folder> switch --detach <version>
+MESSAGE
+fi
