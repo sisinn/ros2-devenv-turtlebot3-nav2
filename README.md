@@ -10,6 +10,156 @@ Nav2、SLAM、ロボットのモデルは、直したり、機能やデバッグ
 - 画面もGPUもない環境でも動く
 - 共通環境 `ros2-devenv` に、プロジェクトごとの環境を重ねる例にもなっている
 
+## システムの構成
+
+システムは、ロボットの側（センサー、オドメトリ、駆動）と、Nav2の側（地図、自己位置、経路）に分かれる。2つの間でやり取りするtopicは、どの構成でも同じである。このため、Nav2の側を変えずに、ロボットの側をシミュレータや実機に取り替えられる。
+
+- **`PROFILE`** は、何をビルドするかを選ぶ（`.env` か、`docker compose up` のとき）。
+- **`platform`** は、ロボットの側として何を起動するかを選ぶ（起動ファイルの引数）。
+
+| `PROFILE` | `platform` | ロボットの側 | Nav2の側 | 状態 |
+|---|---|---|---|---|
+| `gazebo`（標準） | `gazebo`（標準） | Gazebo | 同じPC | 使える |
+| `core` | `none` | 別に動かしたもの | このPC | 使える |
+| `robot-pc-debug`、`robot-pc-release` | `none` | 実機。ロボットでは `robot-driver` を使う | PC | 予定 |
+| `robot-onboard-debug`、`robot-onboard-release` | `real` | 実機 | ロボットの中 | 予定 |
+
+簡易シミュレータ（`loopback`）と箱庭（`hakoniwa`）も、ロボットの側として加える予定である。
+
+図の見方：
+
+- **橙色の四角**：このプロジェクトで作ったか、直したもの
+- **灰色の四角**：ほかから取得して、そのまま使うもの
+- **角の丸い枠**：topic
+
+センサーの位置のTFを出す `robot_state_publisher` は、どの構成でもロボットの側にあるので、図では省いた。
+
+### Gazebo（`PROFILE=gazebo`、`platform:=gazebo`）
+
+実機のドライバと同じ形のデータを、Gazeboから作る。`/scan` と `/odom` を作るところが、このプロジェクトの中心である。
+
+```mermaid
+flowchart TB
+    subgraph robot["ロボットの側：tb3_gazebo"]
+        model["ワールド、車体、<br>センサーの定義"]:::own
+        gazebo["Gazebo"]:::ext
+        lidar["LiDARの再現<br>gazebo_turning_2dlidar_system"]:::own
+        imu_odom["オドメトリ<br>imu_odometry_node"]:::own
+        raw(["/scan_raw"])
+        wheels(["/odom_wheels、/imu"])
+        deskew["点群の歪みの補正<br>ros2_deskew_laser_scan"]:::own
+        model --> gazebo
+        gazebo --> lidar --> raw --> deskew
+        gazebo -->|ros_gz_bridge| wheels --> imu_odom
+    end
+    scan(["/scan"])
+    odom(["/odom、TF"])
+    cmd(["/cmd_vel"])
+    subgraph nav["Nav2の側：tb3_operation"]
+        nav2["Nav2、SLAM<br>設定だけを変更"]:::ext
+        navigate["走行と判定<br>navigate.py"]:::own
+        navigate -->|目的地| nav2
+    end
+    deskew --> scan --> nav2
+    imu_odom --> odom --> nav2
+    odom --> deskew
+    nav2 --> cmd -->|ros_gz_bridge| gazebo
+    gazebo -.->|実際の位置| navigate
+    classDef own fill:#ffe0b2,stroke:#e65100,stroke-width:2px,color:#000
+    classDef ext fill:#eceff1,stroke:#78909c,color:#000
+```
+
+時刻は、Gazeboが出す `/clock` を使う。手動の操作（`joy.py`）を加えると、`/cmd_vel` の手前に、Nav2と手動の指令を切り替える `twist_mux` が入る。
+
+### シミュレータなし（`PROFILE=core`、`platform:=none`）
+
+Nav2の側だけを起動する。ロボットの側は、同じtopicを出すものなら何でもよい。時刻は、PCの時刻を使う。
+
+```mermaid
+flowchart LR
+    other["別に動かした<br>ロボット"]:::ext
+    input(["/scan、/odom、TF"])
+    cmd(["/cmd_vel"])
+    subgraph nav["Nav2の側：tb3_operation"]
+        nav2["Nav2、SLAM"]:::ext
+        navigate["走行と判定<br>navigate.py"]:::own
+        navigate -->|目的地| nav2
+    end
+    other --> input --> nav2 --> cmd --> other
+    classDef own fill:#ffe0b2,stroke:#e65100,stroke-width:2px,color:#000
+    classDef ext fill:#eceff1,stroke:#78909c,color:#000
+```
+
+### 実機、Nav2はPC（`PROFILE=robot-pc-*`、予定）
+
+歪みの補正と、指令が途切れたときの停止は、ロボットの中で動かす。無線が切れても、止まれるようにするためである。
+
+```mermaid
+flowchart LR
+    subgraph pc["PC：PROFILE=robot-pc-*、platform:=none"]
+        nav2["Nav2、SLAM"]:::ext
+        navigate["navigate.py"]:::own
+        navigate -->|目的地| nav2
+    end
+    data(["/scan、/odom、TF"])
+    auto(["/cmd_vel_auto"])
+    subgraph robot["ロボット：PROFILE=robot-driver、platform:=real"]
+        lds["LiDAR<br>coin_d4_driver"]:::ext
+        raw(["/scan_raw"])
+        deskew["点群の歪みの補正<br>ros2_deskew_laser_scan"]:::own
+        base["車輪、IMU<br>turtlebot3_node"]:::ext
+        mux["切り替えと停止<br>twist_mux<br>stop.py"]:::own
+        cmd(["/cmd_vel"])
+        lds --> raw --> deskew
+        base -->|/odom| deskew
+        mux --> cmd --> base
+    end
+    deskew --> data
+    base --> data
+    data ==>|無線| nav2
+    nav2 --> auto ==>|無線| mux
+    classDef own fill:#ffe0b2,stroke:#e65100,stroke-width:2px,color:#000
+    classDef ext fill:#eceff1,stroke:#78909c,color:#000
+```
+
+ドライバをまとめて起動するパッケージ `tb3_robot` と、PCとロボットの通信は、これから作る。
+
+### 実機、Nav2もロボット（`PROFILE=robot-onboard-*`、予定）
+
+すべてをロボットの中で動かすので、走行は無線に頼らない。PCは、表示と操作だけに使う。
+
+```mermaid
+flowchart LR
+    subgraph robot["ロボット：PROFILE=robot-onboard-*、platform:=real"]
+        drivers["ドライバ<br>coin_d4_driver<br>turtlebot3_node"]:::ext
+        raw(["/scan_raw"])
+        deskew["点群の歪みの補正<br>ros2_deskew_laser_scan"]:::own
+        scan(["/scan"])
+        odom(["/odom、TF"])
+        nav2["Nav2、SLAM"]:::ext
+        mux["切り替えと停止<br>twist_mux<br>stop.py"]:::own
+        cmd(["/cmd_vel"])
+        drivers --> raw --> deskew --> scan --> nav2
+        drivers --> odom --> nav2
+        odom --> deskew
+        nav2 -->|/cmd_vel_auto| mux --> cmd --> drivers
+    end
+    pc["PC<br>RViz、joy.py"]:::own
+    pc -.->|"無線（操作、表示）"| robot
+    classDef own fill:#ffe0b2,stroke:#e65100,stroke-width:2px,color:#000
+    classDef ext fill:#eceff1,stroke:#78909c,color:#000
+```
+
+### 直しているものの置き場所
+
+| 直しているもの | 置き場所 | 使う構成 |
+|---|---|---|
+| 起動ファイル、`navigate.py`、手動操作、Nav2の設定の変更 | このリポジトリの `src/tb3_operation/` | すべて |
+| Gazeboの起動、車輪とIMUのオドメトリ | このリポジトリの `src/tb3_gazebo/` | Gazebo |
+| 回りながら測るLiDAR | このリポジトリの `src/gazebo_turning_2dlidar_system/` | Gazebo |
+| 点群の歪みの補正 | [ros2_deskew_laser_scan](https://github.com/sisinn/ros2_deskew_laser_scan)（公開されているノードのフォーク） | Gazebo、実機 |
+| ワールド、車体、センサーの定義 | [model-definition-turtlebot3-nav2](https://github.com/sisinn/model-definition-turtlebot3-nav2) | すべて。ワールドの形は、Gazeboだけが使う |
+
 ## 準備
 
 共通環境の `ros2-devenv` を、このリポジトリの隣に置く。ソースを置く `ros_ws` は、`setup.sh` が作る。
