@@ -266,12 +266,12 @@ docker compose exec dev ros-env ros2 run tb3_operation navigate.py --platform no
 ```bash
 git -C ../ros_ws/src/environment status            # 自分の変更があれば、先にブランチにコミットする
 git -C ../ros_ws/src/environment fetch --tags
-git -C ../ros_ws/src/environment switch --detach 0.0.7
+git -C ../ros_ws/src/environment switch --detach 0.0.8
 docker compose exec dev ros-env colcon build       # 使うプロファイルごとに行う
 ```
 
 - コンテナの `bash` に入っていたときは、ビルドの後に入り直す。入り直すまで、新しいパッケージ `model_definition` は見つからない。
-- 自分のブランチで対象を加えていたときは、切り替える代わりに、そのブランチで `git merge 0.0.7` を実行する。自分で加えた車体には `config/drive.yaml`、センサーには `config/imu.yaml` も要る。直し方は [add-model.md](add-model.md) の7章にある。
+- 自分のブランチで対象を加えていたときは、切り替える代わりに、そのブランチで `git merge 0.0.8` を実行する。自分で加えた車体には `config/drive.yaml`、センサーには `config/imu.yaml` も要る。直し方は [add-model.md](add-model.md) の7章にある。
 
 ## 実行
 
