@@ -5,8 +5,8 @@
 
 Nav2 reports success based on its own estimate of the position. This script
 also asks the simulator for the real position, so a wrong estimate is noticed.
-The exit code is 0 only if every goal is reached within the tolerance. Without a
-simulator, only the report of Nav2 counts.
+The exit code is 0 only if every goal is reached within the tolerance. Where
+nothing else knows the real position, only the report of Nav2 counts.
 """
 
 import argparse
@@ -162,6 +162,9 @@ def main():
     parser.add_argument('--use-sim-time', action='store_true',
                         help='take the time from /clock, as always with a simulator')
     args = parser.parse_args()
+    localized = platforms.localized(args.platform)
+    if args.slam and localized:
+        parser.error(f'--slam does not work with platform "{args.platform}"')
     use_sim_time = args.use_sim_time or platforms.simulated(args.platform)
     try:
         world = environment.load_world(args.world_model)
@@ -179,6 +182,9 @@ def main():
     origin = start if args.slam else world['map_origin']
     if args.slam:
         wait_active('/slam_toolbox', activate=True)
+        wait_active('/bt_navigator')
+        nav = connect(use_sim_time)
+    elif localized:
         wait_active('/bt_navigator')
         nav = connect(use_sim_time)
     else:

@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Start what the robot runs on: a simulator, or nothing if it runs already.
 
-Every simulator has a package of its own, which depends on this one and not the
-other way round. So this package also works where no simulator is built.
+A simulator with packages of its own has one that depends on this one, and not the
+other way round. So this package also works where no simulator is built. Only
+loopback is in here, because it is a part of Nav2.
 """
 
 from importlib import import_module
@@ -18,17 +19,25 @@ from launch.substitutions import LaunchConfiguration
 
 
 class Platform(NamedTuple):
-    # Also the name of its Python module. position.py in there has real_position().
+    # Where the launch file is
     package: str
     launch_file: str
     # It provides /clock
     simulated: bool
+    # Python module with real_position(), if the robot can be elsewhere than Nav2 thinks
+    position: str = ''
+    # It tells where the robot is on the map, so nothing has to find that out. This
+    # needs a map from before.
+    localized: bool = False
 
 
 NONE = 'none'
 DEFAULT = 'gazebo'
 PLATFORMS = {
-    'gazebo': Platform('tb3_gazebo', 'simulation_launch.py', simulated=True),
+    'gazebo': Platform('tb3_gazebo', 'simulation_launch.py', simulated=True,
+                       position='tb3_gazebo.position'),
+    'loopback': Platform('tb3_operation', 'loopback_launch.py', simulated=True,
+                         localized=True),
 }
 NAMES = [NONE, *PLATFORMS]
 
@@ -47,12 +56,16 @@ def simulated(name):
     return name != NONE and PLATFORMS[name].simulated
 
 
+def localized(name):
+    return name != NONE and PLATFORMS[name].localized
+
+
 def position_source(name):
     """Return the function that tells where the robot really is, or None."""
-    if not simulated(name):
+    if name == NONE or not PLATFORMS[name].position:
         return None
     share(name)
-    return import_module(f'{PLATFORMS[name].package}.position').real_position
+    return import_module(PLATFORMS[name].position).real_position
 
 
 def arguments():

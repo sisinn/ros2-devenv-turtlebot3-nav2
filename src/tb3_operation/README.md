@@ -37,9 +37,11 @@ ros2 run tb3_operation navigate.py --slam
 | `platform` | 起動するもの | `use_sim_time` | `navigate.py` の判定 |
 |---|---|---|---|
 | `gazebo`（標準） | パッケージ `tb3_gazebo` の `simulation_launch.py` | 自動で `True` | Nav2の報告と、Gazebo上の実際の位置 |
+| `loopback` | `loopback_launch.py`。Nav2に付属の簡易シミュレータ | 自動で `True` | Nav2の報告だけ |
 | `none` | なし。別に動かしたロボットを使う | `False` | Nav2の報告だけ |
 
-- このパッケージは、シミュレータのパッケージに依存しない。起動するときに名前で探し、なければエラーで終わる。
+- このパッケージは、Gazeboなどのシミュレータのパッケージに依存しない。起動するときに名前で探し、なければエラーで終わる。`loopback` だけはNav2の一部なので、このパッケージから起動する。
+- `loopback` は、物理の計算をせず、指令どおりに動いたことにする。壁もすり抜ける。地図上の正しい位置を出すので、AMCLは起動しない。壁は地図から作るので、`slam:=True` はエラーになる。位置を受け取るまで動かないため、`start_pose.py` が `world.yaml` の `start` を伝える。
 - `use_sim_time` の標準は `False` である。`/clock` を出すシミュレータを別に動かしているときは、`platform:=none use_sim_time:=True` にし、`navigate.py` には `--platform none --use-sim-time` を付ける。
 - どの `platform` でも、ロボットの側が次のtopicを受け持つ。`none` のときは、別に動かしたロボットが出す。
 
@@ -54,7 +56,7 @@ ros2 run tb3_operation navigate.py --slam
 
 - このパッケージとNav2は、`/imu` を直接は使わない。IMUが止まると `/odom` も止まり、LiDARの補正とNav2も動かなくなる。
 - `none` のとき、`navigate.py` は、`world.yaml` の `start` にロボットがいるとみなす。
-- シミュレータを加えるときは、そのパッケージに起動ファイルと `position.py`（実際の位置を返す `real_position()`）を作り、`tb3_operation/platforms.py` の表に1行加える。
+- シミュレータを加えるときは、そのパッケージに起動ファイルと、実際の位置を返す `real_position()` のあるモジュールを作り、`tb3_operation/platforms.py` の表に1行加える。
 
 
 ## ワールド、車体、センサーの指定
@@ -251,14 +253,17 @@ ros2 launch tb3_operation joy_launch.py
 | `launch/manual_launch.py` | Nav2なしのシミュレーションと手動操作 |
 | `launch/nav2_teleop_launch.py` | Nav2のシミュレーションと手動操作 |
 | `launch/deskew_launch.py` | LiDARの点群の歪みを補正する。Gazeboと実機で共通 |
+| `launch/loopback_launch.py` | 簡易シミュレータと、ロボットの形を出すノード |
 | `launch/joy_launch.py` | `/joy` を速度に変えて、`twist_mux` に通す。`stop.py` も起動する |
 | `scripts/joy.py` | Joypadかキーボードの操作を `/joy` に送る |
+| `scripts/start_pose.py` | 簡易シミュレータに開始位置を伝える。伝わると終わる |
 | `scripts/stop.py` | 速度0を送り続ける。ほかの指令が途切れたときに、ロボットを止めるため |
 | `scripts/navigate.py` | 目的地を回り、シミュレータ上の実際の位置で判定する |
 | `config/nav2.yaml` | Nav2の標準の設定から、どのロボットにも共通で変える値 |
 | `config/teleop.yaml` | ボタンの番号、`twist_mux` の優先度と待ち時間 |
 | `tb3_operation/environment.py` | 引数で指定された対象のフォルダを探す |
 | `tb3_operation/platforms.py` | 引数 `platform` で選ばれたものを起動し、`use_sim_time` を決める |
+| `tb3_operation/robot.py` | 車体とセンサーをまとめ、`robot_state_publisher` を起動する。どの `platform` でも共通 |
 | `urdf/robot.urdf.xacro` | 車体にセンサーを付けて、1つのロボットにまとめる |
 | `config/manual.rviz` | `manual_launch.py` のRVizの表示 |
 | `config/camera.rviz` | カメラの表示。`use_camera:=True` のときだけ、`manual.rviz` かNav2の標準の表示に加える |

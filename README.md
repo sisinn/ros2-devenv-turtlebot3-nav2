@@ -20,11 +20,12 @@ Nav2、SLAM、ロボットのモデルは、直したり、機能やデバッグ
 | `PROFILE` | `platform` | ロボットの側 | Nav2の側 | 状態 |
 |---|---|---|---|---|
 | `gazebo`（標準） | `gazebo`（標準） | Gazebo | 同じPC | 使える |
+| `gazebo` か `core` | `loopback` | Nav2に付属の簡易シミュレータ | 同じPC | 使える |
 | `core` | `none` | 別に動かしたもの | このPC | 使える |
 | `robot-pc-debug`、`robot-pc-release` | `none` | 実機。ロボットでは `robot-driver` を使う | PC | 予定 |
 | `robot-onboard-debug`、`robot-onboard-release` | `real` | 実機 | ロボットの中 | 予定 |
 
-簡易シミュレータ（`loopback`）と箱庭（`hakoniwa`）も、ロボットの側として加える予定である。
+箱庭（`hakoniwa`）も、ロボットの側として加える予定である。
 
 図の見方：
 
@@ -32,7 +33,7 @@ Nav2、SLAM、ロボットのモデルは、直したり、機能やデバッグ
 - **灰色の四角**：ほかから取得して、そのまま使うもの
 - **角の丸い枠**：topic
 
-センサーの位置のTFを出す `robot_state_publisher` は、どの構成でもロボットの側にあるので、図では省いた。
+センサーの位置のTFを出す `robot_state_publisher` は、どの構成でもロボットの側にあるので、図では省いた。どの構成でも、ロボットの形の定義は共通である。
 
 ### Gazebo（`PROFILE=gazebo`、`platform:=gazebo`）
 
@@ -70,6 +71,33 @@ flowchart TB
 ```
 
 時刻は、Gazeboが出す `/clock` を使う。手動の操作（`joy.py`）を加えると、`/cmd_vel` の手前に、Nav2と手動の指令を切り替える `twist_mux` が入る。
+
+### 簡易シミュレータ（`PROFILE` は `gazebo` か `core`、`platform:=loopback`）
+
+物理の計算をせず、指令どおりに動いたことにする。軽く、Gazeboのない `core` でも動くので、Nav2の設定や経路の計画を手早く試せる。
+
+```mermaid
+flowchart LR
+    subgraph robot["ロボットの側"]
+        map["地図、開始位置<br>（ワールドの定義）"]:::own
+        start["開始位置を伝える<br>start_pose.py"]:::own
+        loopback["簡易シミュレータ<br>nav2_loopback_sim"]:::ext
+        map --> start --> loopback
+        map -->|壁| loopback
+    end
+    data(["/scan、/odom、TF<br>（地図上の正しい位置）"])
+    cmd(["/cmd_vel"])
+    subgraph nav["Nav2の側：tb3_operation"]
+        nav2["Nav2<br>位置の推定なし"]:::ext
+        navigate["走行と判定<br>navigate.py"]:::own
+        navigate -->|目的地| nav2
+    end
+    loopback --> data --> nav2 --> cmd --> loopback
+    classDef own fill:#ffe0b2,stroke:#e65100,stroke-width:2px,color:#000
+    classDef ext fill:#eceff1,stroke:#78909c,color:#000
+```
+
+時刻は、簡易シミュレータが出す `/clock` を使う。歪みの補正とオドメトリの計算は、通らない。
 
 ### シミュレータなし（`PROFILE=core`、`platform:=none`）
 
@@ -215,7 +243,7 @@ docker compose exec dev ros-env colcon build       # コマンドは、どのプ
 - `PROFILE` を付けずに `docker compose up -d` を実行すると、標準に戻る。いつも使うプロファイルは、`.env` に `PROFILE=core` のように書く。
 - ビルドの結果は、プロファイルごとに `ros_ws/out/` に残る。一度ビルドすれば、切り替えた後も、変えた部分だけがビルドされる。時間と容量は、プロファイルごとにかかる。
 - 設定は `colcon/<プロファイル>.yaml` にある。ファイルを加えるとプロファイルが増える。加えた後に `setup.sh` を実行する。
-- `core` では、起動ファイルと `navigate.py` に、ロボットを起動しないことを伝える。付けないと、`platform "gazebo" is not built` というエラーで終わる。
+- `core` では、起動ファイルと `navigate.py` に、ロボットを起動しないことを伝える。付けないと、`platform "gazebo" is not built` というエラーで終わる。簡易シミュレータ（`platform:=loopback`）は、`core` でも使える。
 
 ```bash
 docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py platform:=none
@@ -255,6 +283,21 @@ OK goal=(0.55, -0.55) real=(0.38, -0.49) error=0.18m time=7s nav2=SUCCEEDED
 ```
 
 `real` はGazebo上の実際の位置、`error` は目的地とのずれである。すべて到着し、ずれが0.35m以内なら、終了コードは0になる。
+
+**簡易シミュレータで、手早く試す**：Gazeboの代わりに、Nav2に付属の簡易シミュレータを使う。
+
+```bash
+# 端末1
+docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py platform:=loopback
+# 端末2
+docker compose exec dev ros-env ros2 run tb3_operation navigate.py --platform loopback
+```
+
+- ロボットは指令どおりに動き、滑らない。**壁もすり抜ける。** ぶつかったかどうかは分からない。
+- 位置はいつも正しい。位置の推定（AMCL）は動かさず、SLAMも試せない。`slam:=True` を付けると、エラーで終わる。
+- 点群は地図から作り、歪まない。地図にない物と、カメラは使えない。
+- `navigate.py` は、Nav2の報告だけで判定する。
+- `manual_launch.py` でも使えるが、地図を読み込まないので、壁は点群に出ない。
 
 終わったら、端末1を `Ctrl+C` で止めて片付ける。
 
@@ -441,9 +484,11 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 | `Dockerfile` | 共通イメージに、ビルドと実行に必要なパッケージを加える |
 | `colcon/<プロファイル>.yaml` | `colcon` の標準の設定。`PROFILE` で選んだものが使われる |
 | `add-model.md` | ワールド、車体、センサーを加える手順 |
-| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。ノードとtopicの図は [中のREADME](src/tb3_operation/README.md) にある。シミュレータには依存しない。次の10行はその中のファイル |
+| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。ノードとtopicの図は [中のREADME](src/tb3_operation/README.md) にある。シミュレータには依存しない。次の12行はその中のファイル |
 | `launch/nav2_launch.py` | シミュレーションとNav2をまとめて起動する |
 | `launch/deskew_launch.py` | LiDARの点群の歪みを補正する。Gazeboと実機で共通 |
+| `launch/loopback_launch.py` | 簡易シミュレータを起動する |
+| `scripts/start_pose.py` | 簡易シミュレータに、ロボットの開始位置を伝える |
 | `config/nav2.yaml` | Nav2の標準の設定から、どのロボットにも共通で変える値 |
 | `scripts/navigate.py` | 目的地を回り、結果を判定する |
 | `launch/joy_launch.py`、`config/teleop.yaml` | `/joy` をロボットの速度に変えるノードの起動と、その設定。Nav2は要らない |

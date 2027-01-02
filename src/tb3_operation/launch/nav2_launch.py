@@ -32,10 +32,18 @@ def include(package_share, file, **arguments):
         launch_arguments=arguments.items())
 
 
+def localized(context):
+    return platforms.localized(LaunchConfiguration('platform').perform(context))
+
+
 def check(context):
     """Stop before anything has started if the world cannot be used like this."""
     world = environment.load_world(LaunchConfiguration('world_model').perform(context))
-    if not world['map'] and not IfCondition(LaunchConfiguration('slam')).evaluate(context):
+    slam = IfCondition(LaunchConfiguration('slam')).evaluate(context)
+    if slam and localized(context):
+        raise ValueError('this platform takes its walls from the map, so slam:=True has '
+                         'nothing to build one from')
+    if not world['map'] and not slam:
         raise ValueError('world.yaml names no map. Build one with slam:=True')
 
 
@@ -60,13 +68,16 @@ def nav2(context):
     with os.fdopen(handle, 'w') as file:
         yaml.safe_dump(params, file)
 
+    # Without AMCL, the map still has to be there
+    position = ({'use_localization': 'False', 'serve_static_map': 'True'}
+                if localized(context) else {})
     return [
         RegisterEventHandler(OnShutdown(
             on_shutdown=[OpaqueFunction(function=lambda _: os.remove(params_file))])),
         include(BRINGUP, 'bringup_launch.py',
                 use_sim_time=LaunchConfiguration('use_sim_time'), params_file=params_file,
                 map=world['map'], graph=world['graph'],
-                use_keepout_zones='False', use_speed_zones='False'),
+                use_keepout_zones='False', use_speed_zones='False', **position),
     ]
 
 
