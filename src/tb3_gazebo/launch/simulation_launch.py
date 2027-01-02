@@ -20,6 +20,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from tb3_operation import environment
 import xacro
+import yaml
 
 
 def bridge(name, **settings):
@@ -35,6 +36,12 @@ def deskew():
         launch_arguments={'use_sim_time': 'True'}.items())
 
 
+def has_imu(sensor):
+    topics = yaml.safe_load((sensor / 'config' / 'bridge.yaml').read_text()) or []
+    return any(topic.get('ros_topic_name', topic.get('topic_name', '')).strip('/') == 'imu'
+               for topic in topics)
+
+
 def start(context):
     world_folder = environment.chosen(context, 'world_model')
     body = environment.chosen(context, 'body_model')
@@ -47,6 +54,11 @@ def start(context):
 
     camera = IfCondition(LaunchConfiguration('use_camera')).evaluate(context)
     correct = IfCondition(LaunchConfiguration('deskew')).evaluate(context)
+    # Like the real robot, which takes the heading from its IMU. Then the odometry of
+    # Gazebo, from the wheels alone, is only the input.
+    imu_odometry = (IfCondition(LaunchConfiguration('imu_odometry')).evaluate(context)
+                    and has_imu(sensor))
+    wheels = [('odom', 'odom_wheels'), ('tf', 'odom_wheels/tf')] if imu_odometry else []
     robot = expand(
         os.path.join(get_package_share_directory('tb3_operation'), 'urdf', 'robot.urdf.xacro'),
         body_folder=str(body), sensor_folder=str(sensor), use_camera=str(camera),
@@ -76,8 +88,12 @@ def start(context):
                         '-x', str(x), '-y', str(y), '-z', '0.01']),
         bridge('clock_bridge', arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock']),
         *(bridge(name, parameters=[{'config_file': str(folder / 'config' / 'bridge.yaml'),
-                                    'expand_gz_topic_names': True, 'use_sim_time': True}])
-          for name, folder in (('body_bridge', body), ('sensor_bridge', sensor))),
+                                    'expand_gz_topic_names': True, 'use_sim_time': True}],
+                 remappings=remappings)
+          for name, folder, remappings in (('body_bridge', body, wheels),
+                                           ('sensor_bridge', sensor, []))),
+        *([Node(package='tb3_gazebo', executable='imu_odometry_node', output='screen',
+                parameters=[{'use_sim_time': True}])] if imu_odometry else []),
         *([deskew()] if correct else []),
         Node(package='robot_state_publisher', executable='robot_state_publisher',
              output='screen',
@@ -98,5 +114,8 @@ def generate_launch_description():
         DeclareLaunchArgument('deskew', default_value='True',
                               description='Correct the scans for the motion during a turn of '
                                           'the LiDAR. Without it, /scan is as from the driver'),
+        DeclareLaunchArgument('imu_odometry', default_value='True',
+                              description='Take the heading of /odom from the IMU, like the '
+                                          'real robot. Without it, from the wheels'),
         OpaqueFunction(function=start),
     ])

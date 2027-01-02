@@ -72,7 +72,7 @@ docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py platfor
 docker compose exec dev ros-env ros2 run tb3_operation navigate.py --platform none
 ```
 
-`platform:=none` のときは、`/scan`、`/odom`、`/imu`、`/joint_states`、TFを、別に動かしたロボットが出す。Nav2が直接使うのは `/scan`、`/odom`、TFで、IMUは、実機では `/odom` の計算に使われる。時刻はPCの時刻を使う（`use_sim_time` の標準は `False`）。Gazeboを起動するときは、自動で `True` になる。`navigate.py` は、実際の位置を調べられないので、Nav2の報告だけで判定する。
+`platform:=none` のときは、`/scan`、`/odom`、`/imu`、`/joint_states`、TFを、別に動かしたロボットが出す。Nav2が直接使うのは `/scan`、`/odom`、TFで、IMUは `/odom` の計算に使われる。時刻はPCの時刻を使う（`use_sim_time` の標準は `False`）。Gazeboを起動するときは、自動で `True` になる。`navigate.py` は、実際の位置を調べられないので、Nav2の報告だけで判定する。
 
 **プロファイルができる前のワークスペースを使うとき**：`docker compose down` の後に `./setup.sh` を実行する。今までのビルドの結果は `ros_ws/out/gazebo/` に移り、そのまま使える。その後、`docker compose up -d` と `colcon build` を実行する。
 
@@ -145,6 +145,7 @@ docker compose exec dev ros-env ros2 run tb3_operation navigate.py --world-model
 - LiDARは、今のTurtleBot3に付いているLDS-03（1周0.1秒、400点、0.1〜12m）である。性能は、同じフォルダの `lidar.yaml` にある。実機と同じように回りながら測るので、走ると点群が歪む。標準では、歪みをオドメトリで補正してからNav2とSLAMに渡す。`deskew:=False` を付けると、補正しないときの動きを試せる。
   - `/scan_raw`：補正する前。実機のドライバが出すものと同じ形式
   - `/scan`：補正した後。Nav2、SLAM、RVizが使う
+- オドメトリ（`/odom`）は、実機と同じように、進んだ距離を車輪から、向きをIMUから求める。車輪が滑っても、向きは正しい。`imu_odometry:=False` を付けると、車輪だけの計算を試せる。
 - LiDARに見えるのは、モデルに当たり判定（`<collision>`）のある物だけである。見た目（`<visual>`）だけの物は、カメラにしか見えない。
 - カメラは、標準では動かさない。`use_camera:=True` を付けると、次のtopicに出る。RVizにも表示される。カメラがあるのは `tb3_waffle_kit` だけである。
   - `/camera/color/image_raw`：カラー画像。Nav2は使わない
@@ -301,7 +302,7 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 | `config/camera.rviz` | `use_camera:=True` のときに、RVizの表示に加えるもの |
 | `scripts/joy.py` | Joypadかキーボードの操作を `/joy` に送る |
 | `scripts/stop.py` | 速度0を送り続ける。ほかの指令が途切れたときに、ロボットを止めるため |
-| `src/tb3_gazebo/` | 指定したワールド、車体、センサーでGazeboを起動する。`tb3_operation` の起動ファイルが使う。[中のREADME](src/tb3_gazebo/README.md) |
+| `src/tb3_gazebo/` | 指定したワールド、車体、センサーでGazeboを起動し、オドメトリを計算する。`tb3_operation` の起動ファイルが使う。[中のREADME](src/tb3_gazebo/README.md) |
 | `src/gazebo_turning_2dlidar_system/` | 回りながら測るLiDARを再現する、Gazeboのプラグイン。仕組みと設定は [中のREADME](src/gazebo_turning_2dlidar_system/README.md) にある |
 | `compose.joy.yaml` | Joypadをコンテナに渡す |
 | そのほかの `compose*.yaml` | 画面やGPUの設定を `ros2-devenv` から読み込む |
@@ -324,6 +325,7 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 - SLAMでは、50cmほどの狭い隙間を通る経路と遠回りの経路が入れ替わり、数秒迷うことがある。地図の誤差で、通れるかどうかの判定が変わるためである。
 - PCのCPUに余裕がないと、センサーや位置の情報が遅れて、目的地が `FAILED` になることがある。ログには `Unable to transform goal pose into costmap frame` か `Failed to transform end pose to global frame` と出る。ほかの重い処理を止めてから、もう一度走らせる。
 - 起動の直後に、ノードの間の応答が失われることがある。`navigate.py` は、時間切れを設けて自動で送り直す。`did not become active` か `AMCL did not accept the initial pose` と表示して終わったときは、シミュレーションを起動し直す。
+- シミュレーションのIMUの向きには誤差がない。実機では時間とともにずれるので、オドメトリの精度は実機のほうが低い。
 - LiDARの歪みの補正は、実機では確かめていない。次のことが分かっている。
   - オドメトリを信じて直すので、車輪が滑ると、その分は直らない。動いている人や物の歪みも直らない。
   - 左に速く旋回している間は、正面の少し右に、最大で約11度の測れない範囲ができる。LiDARが1周する間に、車体が回るためである。

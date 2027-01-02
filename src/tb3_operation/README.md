@@ -48,11 +48,11 @@ ros2 run tb3_operation navigate.py --slam
 | `/scan_raw` → `/scan` | LiDARのプラグインと、歪みの補正 | LiDARのドライバと、歪みの補正 |
 | `/imu` | `sensor_model` のIMU | `turtlebot3_node`（基板OpenCRのIMU） |
 | `/joint_states` | 車輪の関節 | `turtlebot3_node` |
-| `/odom`、TFの `odom` → `base_footprint` | 車輪の回転だけで計算 | `turtlebot3_node` が、車輪の回転とIMUの向きで計算 |
+| `/odom`、TFの `odom` → `base_footprint` | `tb3_gazebo` の `imu_odometry_node` が、車輪の回転とIMUの向きで計算 | `turtlebot3_node` が、同じ方法で計算 |
 | `base_footprint` からセンサー（`base_scan`、`imu_link`）までのTF | `robot_state_publisher` | 同じ |
 | `/cmd_vel`（受け取る） | 駆動のプラグイン | `turtlebot3_node` |
 
-- このパッケージとNav2は、`/imu` を直接は使わない。実機では、IMUが止まると `/odom` も止まり、LiDARの補正とNav2も動かなくなる。
+- このパッケージとNav2は、`/imu` を直接は使わない。IMUが止まると `/odom` も止まり、LiDARの補正とNav2も動かなくなる。
 - `none` のとき、`navigate.py` は、`world.yaml` の `start` にロボットがいるとみなす。
 - シミュレータを加えるときは、そのパッケージに起動ファイルと `position.py`（実際の位置を返す `real_position()`）を作り、`tb3_operation/platforms.py` の表に1行加える。
 
