@@ -1,3 +1,2 @@
-# Only what the image needs
+# The image needs no files from here
 *
-!colcon-defaults.yaml

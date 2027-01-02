@@ -3,7 +3,7 @@
 <package format="3">
   <name>tb3_operation</name>
   <version>0.1.0</version>
-  <description>Simulate a robot, and drive it by hand or through a few goals with Nav2</description>
+  <description>Drive a robot by hand or through a few goals with Nav2</description>
   <maintainer email="41611737+sisinn@users.noreply.github.com">sisinn</maintainer>
   <license>Apache-2.0</license>
 
@@ -29,14 +29,11 @@
   <exec_depend>teleop_twist_joy</exec_depend>
   <exec_depend>twist_mux</exec_depend>
 
-  <!-- simulation_launch.py and manual_launch.py -->
-  <exec_depend>robot_state_publisher</exec_depend>
+  <!-- deskew_launch.py -->
   <exec_depend>ros2_deskew_laser_scan</exec_depend>
-  <exec_depend>ros_gz_bridge</exec_depend>
-  <exec_depend>ros_gz_sim</exec_depend>
+
+  <!-- manual_launch.py. The simulators are not named here: see platforms.py. -->
   <exec_depend>rviz2</exec_depend>
-  <exec_depend>gazebo_turning_2dlidar_system</exec_depend>
-  <exec_depend>xacro</exec_depend>
 
   <!-- navigate.py and nav2_launch.py -->
   <exec_depend>action_msgs</exec_depend>

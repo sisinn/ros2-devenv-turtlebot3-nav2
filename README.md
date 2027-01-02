@@ -21,9 +21,10 @@ Nav2、SLAM、ロボットのモデルは、直したり、機能やデバッグ
 └ ros_ws/
    ├ src/<役割>/<リポジトリ>/      場所は ws.repos で決まる
    ├ src/bringup/tb3_operation/    コンテナの中でだけ、このリポジトリの src/tb3_operation/ が見える
-   ├ src/simulation/gazebo_turning_2dlidar_system/    同じように、このリポジトリの src/gazebo_turning_2dlidar_system/ が見える
+   ├ src/simulation/gazebo_turning_2dlidar_system/、tb3_gazebo/    同じように、このリポジトリの src/ の中が見える
    ├ src/environment/              ワールド、車体、センサーの定義（model-definition-turtlebot3-nav2）
-   └ build/、install/、log/
+   ├ out/<プロファイル>/           ビルドの結果（build/、install/、log/）
+   └ build/、install/、log/       いつも空。コンテナの中で、out/ の中のものが見える
 ```
 
 `ros2-devenv` のREADMEに従って `.env` を用意し、`docker compose build` でイメージ `ros-dev:lyrical` を作る。
@@ -46,6 +47,34 @@ docker compose exec dev ros-env colcon build       # 10分ほどかかる
 - `ros2-devenv` を別の場所に置いた場合は、`.env` に `ROS2_DEVENV=<パス>` を加える。
 - 同じ作業フォルダに、ほかのシステムの `ros_ws` があるときは、混ざらないように `.env` に `ROS_WS=<絶対パス>` を加えてから `setup.sh` を実行する。
 - ビルドには、メモリを最大で約16GB使う。結果は8GBほどになる。メモリの少ないPCでは、`.env` に `ROS_MAKEFLAGS=-j2` などを加える。
+
+## プロファイルを切り替える
+
+何をビルドするかを、`PROFILE` で選ぶ。
+
+| `PROFILE` | ビルドするもの | 用途 |
+|---|---|---|
+| `gazebo`（標準） | すべて | Gazeboでのシミュレーション |
+| `core` | `ros_ws/src/simulation/` を除くすべて | シミュレータなしで、Nav2などをビルドする。ロボットは別に動かす |
+
+```bash
+PROFILE=core docker compose up -d                  # コンテナが、このプロファイルのものに替わる
+docker compose exec dev ros-env colcon build       # コマンドは、どのプロファイルでも同じ
+```
+
+- `PROFILE` を付けずに `docker compose up -d` を実行すると、標準に戻る。いつも使うプロファイルは、`.env` に `PROFILE=core` のように書く。
+- ビルドの結果は、プロファイルごとに `ros_ws/out/` に残る。一度ビルドすれば、切り替えた後も、変えた部分だけがビルドされる。時間と容量は、プロファイルごとにかかる。
+- 設定は `colcon/<プロファイル>.yaml` にある。ファイルを加えるとプロファイルが増える。加えた後に `setup.sh` を実行する。
+- `core` では、起動ファイルと `navigate.py` に、ロボットを起動しないことを伝える。付けないと、`platform "gazebo" is not built` というエラーで終わる。
+
+```bash
+docker compose exec dev ros-env ros2 launch tb3_operation nav2_launch.py platform:=none
+docker compose exec dev ros-env ros2 run tb3_operation navigate.py --platform none
+```
+
+`platform:=none` のときは、`/scan`、`/odom`、`/imu`、`/joint_states`、TFを、別に動かしたロボットが出す。Nav2が直接使うのは `/scan`、`/odom`、TFで、IMUは、実機では `/odom` の計算に使われる。時刻はPCの時刻を使う（`use_sim_time` の標準は `False`）。Gazeboを起動するときは、自動で `True` になる。`navigate.py` は、実際の位置を調べられないので、Nav2の報告だけで判定する。
+
+**プロファイルができる前のワークスペースを使うとき**：`docker compose down` の後に `./setup.sh` を実行する。今までのビルドの結果は `ros_ws/out/gazebo/` に移り、そのまま使える。その後、`docker compose up -d` と `colcon build` を実行する。
 
 ## 実行
 
@@ -170,7 +199,7 @@ docker compose exec dev ros-env ros2 launch tb3_operation manual_launch.py headl
 docker compose exec dev ros-env ros2 launch tb3_operation nav2_teleop_launch.py headless:=False slam:=True
 ```
 
-- `manual_launch.py` の引数は、`headless`、`use_rviz`、`use_camera` と、ワールド、車体、センサーの指定だけである。画面なしで動かすときは `headless:=True use_rviz:=False` を付ける。地図は作らず、`navigate.py` も使えない。
+- `manual_launch.py` の引数は、`platform`、`headless`、`use_rviz`、`use_camera` と、ワールド、車体、センサーの指定だけである。画面なしで動かすときは `headless:=True use_rviz:=False` を付ける。地図は作らず、`navigate.py` も使えない。
 - `nav2_teleop_launch.py` の引数は、`nav2_launch.py` と同じである。
 - `nav2_launch.py` のままでは、`joy.py` で操作しても無視される。エラーも出ない。
 - `nav2_launch.py` と `joy_launch.py` を別々に起動しない。Nav2と手動の指令が混ざり、動きが不安定になる。
@@ -207,7 +236,7 @@ colcon build --packages-select nav2_controller            # 変えたパッケ�
 colcon build --packages-above nav2_util                   # それを使うものもビルドする
 ```
 
-- このリポジトリの `src/tb3_operation/` と `src/gazebo_turning_2dlidar_system/` も、コンテナの中では `/ws/src/bringup/tb3_operation/` と `/ws/src/simulation/gazebo_turning_2dlidar_system/` にあり、同じようにビルドできる。PCでは `ros_ws` の側は空に見えるので、このリポジトリの側を編集する。
+- このリポジトリの `src/` にあるパッケージも、コンテナの中では `/ws/src/bringup/tb3_operation/`、`/ws/src/simulation/tb3_gazebo/`、`/ws/src/simulation/gazebo_turning_2dlidar_system/` にあり、同じようにビルドできる。PCでは `ros_ws` の側は空に見えるので、このリポジトリの側を編集する。
 - Python、起動ファイル、設定（YAML）の変更は、ビルドし直さなくても反映される。ファイルを加えたときは、ビルドし直す。
 - ヘッダーやメッセージの定義を変えたときは、2つ目の方法を使う。
 - ビルドの後、シミュレーションを起動し直す。
@@ -257,13 +286,13 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 | ファイル | 役割 |
 |---|---|
 | `ws.repos` | ソースからビルドするリポジトリの一覧と、置き場所 |
-| `setup.sh` | `ros_ws` を作り、`ws.repos` のリポジトリを取得する |
+| `setup.sh` | `ros_ws` とプロファイルごとの出力先を作り、`ws.repos` のリポジトリを取得する |
 | `Dockerfile` | 共通イメージに、ビルドと実行に必要なパッケージを加える |
-| `colcon-defaults.yaml` | `colcon` の標準の設定。イメージに入る |
+| `colcon/<プロファイル>.yaml` | `colcon` の標準の設定。`PROFILE` で選んだものが使われる |
 | `add-model.md` | ワールド、車体、センサーを加える手順 |
-| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。ノードとtopicの図は [中のREADME](src/tb3_operation/README.md) にある。次の10行はその中のファイル |
-| `launch/simulation_launch.py` | 指定したワールド、車体、センサーでGazeboを起動する。`joy_launch.py` 以外の起動ファイルが使う |
+| `src/tb3_operation/` | 走行と操作のためのROSパッケージ。ノードとtopicの図は [中のREADME](src/tb3_operation/README.md) にある。シミュレータには依存しない。次の10行はその中のファイル |
 | `launch/nav2_launch.py` | シミュレーションとNav2をまとめて起動する |
+| `launch/deskew_launch.py` | LiDARの点群の歪みを補正する。Gazeboと実機で共通 |
 | `config/nav2.yaml` | Nav2の標準の設定から、どのロボットにも共通で変える値 |
 | `scripts/navigate.py` | 目的地を回り、結果を判定する |
 | `launch/joy_launch.py`、`config/teleop.yaml` | `/joy` をロボットの速度に変えるノードの起動と、その設定。Nav2は要らない |
@@ -272,6 +301,7 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 | `config/camera.rviz` | `use_camera:=True` のときに、RVizの表示に加えるもの |
 | `scripts/joy.py` | Joypadかキーボードの操作を `/joy` に送る |
 | `scripts/stop.py` | 速度0を送り続ける。ほかの指令が途切れたときに、ロボットを止めるため |
+| `src/tb3_gazebo/` | 指定したワールド、車体、センサーでGazeboを起動する。`tb3_operation` の起動ファイルが使う。[中のREADME](src/tb3_gazebo/README.md) |
 | `src/gazebo_turning_2dlidar_system/` | 回りながら測るLiDARを再現する、Gazeboのプラグイン。仕組みと設定は [中のREADME](src/gazebo_turning_2dlidar_system/README.md) にある |
 | `compose.joy.yaml` | Joypadをコンテナに渡す |
 | そのほかの `compose*.yaml` | 画面やGPUの設定を `ros2-devenv` から読み込む |
@@ -282,6 +312,8 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 
 - **ほかから取得してソースからビルドするのは、3つのリポジトリだけ**：直したくなるNav2、SLAM、ロボットのモデルに絞り、ROS 2本体とGazeboはaptのものを使う。共通のイメージをそのまま使え、ビルドも短い。
 - **Nav2とSLAMは、aptでは入れない**：ビルドに失敗したときに、気付かずapt版で動くのを防ぐ。
+- **シミュレータに依存するパッケージを分ける**：シミュレータのない環境でも、同じ起動ファイルでNav2を動かせる。
+- **ビルドの結果を、プロファイルごとに分ける**：設定の違う結果が混ざらず、切り替えるたびに全体をビルドし直さずに済む。
 - **手動とNav2の指令は、`twist_mux` を通す**：2つの指令が混ざらない。どちらも途切れたら、速度0を送って止める。
 - **車体とセンサーを分け、取り付け位置はセンサー側に置く**：実機で校正した値を、1つのファイルで管理できる。
 - **ワールド、車体、センサーの定義は、別のリポジトリに置く**：この環境とは別に版を管理でき、ほかの環境からも使える。

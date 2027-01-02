@@ -43,7 +43,7 @@ Gazeboから `ros_gz_bridge` でROSに渡せる値と、IMUの値の求め方を
 
 - カメラの値は、`tb3_waffle_kit` で `use_camera:=True` のときだけ出る。
 - `/cmd_vel` は逆向きで、ROSからGazeboに渡す。
-- `/clock` は `simulation_launch.py`、ほかは車体とセンサーの `config/bridge.yaml` に書いてある。
+- `/clock` は `tb3_gazebo` の `simulation_launch.py`、ほかは車体とセンサーの `config/bridge.yaml` に書いてある。
 
 ---
 

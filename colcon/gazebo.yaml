@@ -1,4 +1,5 @@
-# Defaults for colcon in the container. Options on the command line win.
+# Defaults for colcon with PROFILE=gazebo: everything in the workspace. Options on
+# the command line win.
 build:
   # Changes to Python and launch files work without a new build
   symlink-install: true

@@ -14,11 +14,32 @@ services:
     environment:
       # Compile jobs of each of the 4 packages that colcon builds at a time
       MAKEFLAGS: ${ROS_MAKEFLAGS:--j4}
+      # PROFILE chooses what is built and how: a file in colcon/
+      COLCON_DEFAULTS_FILE: /colcon/${PROFILE:-gazebo}.yaml
     volumes:
       # Created by setup.sh
       - type: bind
         source: ${ROS_WS:-../ros_ws}
         target: /ws
+        bind: {create_host_path: false}
+      # Every profile has its own results. They are at the same place in the
+      # container, so that the commands do not depend on the profile.
+      - type: bind
+        source: ${ROS_WS:-../ros_ws}/out/${PROFILE:-gazebo}/build
+        target: /ws/build
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ROS_WS:-../ros_ws}/out/${PROFILE:-gazebo}/install
+        target: /ws/install
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ROS_WS:-../ros_ws}/out/${PROFILE:-gazebo}/log
+        target: /ws/log
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./colcon
+        target: /colcon
+        read_only: true
         bind: {create_host_path: false}
       # The packages of this repository, as some of the workspace
       - type: bind
@@ -28,6 +49,10 @@ services:
       - type: bind
         source: ./src/gazebo_turning_2dlidar_system
         target: /ws/src/simulation/gazebo_turning_2dlidar_system
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./src/tb3_gazebo
+        target: /ws/src/simulation/tb3_gazebo
         bind: {create_host_path: false}
 
 volumes:

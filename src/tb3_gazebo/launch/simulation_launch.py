@@ -2,24 +2,24 @@
 # SPDX-License-Identifier: Apache-2.0
 """Start Gazebo with the chosen world, body and sensors.
 
-Nothing drives the robot yet. manual_launch.py and nav2_launch.py include this.
+Nothing drives the robot yet. manual_launch.py and nav2_launch.py of
+tb3_operation include this with platform:=gazebo.
 """
 
-import math
 import os
 import tempfile
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (AppendEnvironmentVariable, DeclareLaunchArgument, ExecuteProcess,
-                            OpaqueFunction, RegisterEventHandler)
+                            IncludeLaunchDescription, OpaqueFunction, RegisterEventHandler)
 from launch.conditions import IfCondition
 from launch.event_handlers import OnShutdown
+from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from tb3_operation import environment
 import xacro
-import yaml
 
 
 def bridge(name, **settings):
@@ -27,26 +27,12 @@ def bridge(name, **settings):
                 output='screen', **settings)
 
 
-def deskew(sensor):
-    """Return the node that corrects the scans of a turning LiDAR for the motion of the robot."""
-    path = sensor / 'config' / 'lidar.yaml'
-    if not path.is_file():
-        # These sensors publish /scan by themselves
-        return []
-    lidar = yaml.safe_load(path.read_text())
-    # The config is for the real LDS-03 too. Only what differs by LiDAR comes from here.
-    config = os.path.join(get_package_share_directory('ros2_deskew_laser_scan'),
-                          'config', 'lds_03.yaml')
-    parameters = {
-        'use_sim_time': True,
-        'deskewed_scan_fixed_size': lidar['samples'],
-        'stamp_at_end': lidar['stamp_at_end'],
-        'deskew_from_scan.clockwise': lidar['reversed'],
-        # The reading that is measured first: the last one or the first
-        'deskew_from_scan.scan_start_angle': math.tau if lidar['reversed'] else 0.0,
-    }
-    return [Node(package='ros2_deskew_laser_scan', executable='ros2_deskew_laser_scan_node',
-                 output='screen', parameters=[config, parameters])]
+def deskew():
+    """Return what corrects the scans. It is the same as for a real robot."""
+    return IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(
+            get_package_share_directory('tb3_operation'), 'launch', 'deskew_launch.py')),
+        launch_arguments={'use_sim_time': 'True'}.items())
 
 
 def start(context):
@@ -76,12 +62,13 @@ def start(context):
     # For package://, Gazebo needs the folders that contain the packages
     shares = [os.path.join(prefix, 'share')
               for prefix in os.environ['AMENT_PREFIX_PATH'].split(os.pathsep)]
+    models = [environment.resolve(world_folder, path) for path in world.get('model_paths', [])]
     x, y = world['start']
     actions = [
         RegisterEventHandler(OnShutdown(
             on_shutdown=[OpaqueFunction(function=lambda _: os.remove(world_sdf))])),
         AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH',
-                                  os.pathsep.join(world['model_paths'] + shares)),
+                                  os.pathsep.join(models + shares)),
         ExecuteProcess(cmd=['gz', 'sim', '-r', '-s', world_sdf], output='screen'),
         Node(package='ros_gz_sim', executable='create', output='screen',
              arguments=['-name', environment.ROBOT,
@@ -91,7 +78,7 @@ def start(context):
         *(bridge(name, parameters=[{'config_file': str(folder / 'config' / 'bridge.yaml'),
                                     'expand_gz_topic_names': True, 'use_sim_time': True}])
           for name, folder in (('body_bridge', body), ('sensor_bridge', sensor))),
-        *(deskew(sensor) if correct else []),
+        *([deskew()] if correct else []),
         Node(package='robot_state_publisher', executable='robot_state_publisher',
              output='screen',
              parameters=[{'use_sim_time': True, 'robot_description': robot}]),

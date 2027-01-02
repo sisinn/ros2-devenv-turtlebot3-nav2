@@ -47,6 +47,4 @@ RUN apt-get update \
         ros-lyrical-twist-mux \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --chmod=644 colcon-defaults.yaml /usr/local/share/colcon-defaults.yaml
-ENV COLCON_DEFAULTS_FILE=/usr/local/share/colcon-defaults.yaml
 USER ubuntu

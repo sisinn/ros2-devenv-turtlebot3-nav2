@@ -81,7 +81,7 @@ Nav2、SLAM、TurtleBot3のモデルを、aptではなくソースコードか�
 
 ## 4. ビルドの設定
 
-`colcon-defaults.yaml` に標準の設定を書き、`colcon build` だけで同じ結果になるようにした。
+`colcon/<プロファイル>.yaml`（[07](07_build-profiles.md)）に標準の設定を書き、`colcon build` だけで同じ結果になるようにした。
 
 | 設定 | 理由 |
 |---|---|

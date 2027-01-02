@@ -1,0 +1,28 @@
+# Defaults for colcon with PROFILE=core: no simulator. Options on the command line
+# win. Apart from the paths, the same as gazebo.yaml.
+build:
+  # Without src/simulation. Skipping its packages instead does not work: colcon then
+  # stops at nav2_bringup, which names them as dependencies. A new folder for a role
+  # below src has to be added here, and for the test below.
+  base-paths: &paths
+    - /ws/src/bringup
+    - /ws/src/environment
+    - /ws/src/localization
+    - /ws/src/perception
+    - /ws/src/planning
+  # Changes to Python and launch files work without a new build
+  symlink-install: true
+  # Together with MAKEFLAGS in compose.yaml, this limits memory and CPU
+  parallel-workers: 4
+  # Tests of Nav2 as a whole, which need more packages than the image has
+  packages-skip: [nav2_system_tests]
+  cmake-args:
+    # Fast enough to drive, and gdb can still show the source
+    - -DCMAKE_BUILD_TYPE=RelWithDebInfo
+    # slam_toolbox always builds as Release, so give that debug symbols too
+    - "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -g"
+    - -DBUILD_TESTING=OFF
+test:
+  base-paths: *paths
+  packages-skip: [nav2_system_tests]
+  return-code-on-test-failure: true

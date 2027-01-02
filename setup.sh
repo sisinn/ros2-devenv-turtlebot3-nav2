@@ -13,7 +13,22 @@ fi
 ws="${ROS_WS:-../ros_ws}"
 # compose.yaml mounts the packages in src on these folders, which stay empty here.
 # Without them, the container does not start.
-mkdir -p "$ws/src/bringup/tb3_operation" "$ws/src/simulation/gazebo_turning_2dlidar_system"
+mkdir -p "$ws/src/bringup/tb3_operation" "$ws/src/simulation/gazebo_turning_2dlidar_system" \
+  "$ws/src/simulation/tb3_gazebo"
+# Results from before there were profiles are those of gazebo. Their paths in the
+# container stay the same, so they need no new build.
+if [ -d "$ws/install" ] && [ ! -e "$ws/out" ]; then
+  mkdir -p "$ws/out/gazebo"
+  for folder in build install log; do
+    if [ -d "$ws/$folder" ]; then mv "$ws/$folder" "$ws/out/gazebo/"; fi
+  done
+fi
+# The results of each profile, and where the container mounts them
+mkdir -p "$ws/build" "$ws/install" "$ws/log"
+for file in colcon/*.yaml; do
+  profile="$ws/out/$(basename "$file" .yaml)"
+  mkdir -p "$profile/build" "$profile/install" "$profile/log"
+done
 # Empty in workspaces from when environment was mounted too. vcs would skip it.
 if [ -d "$ws/src/environment" ]; then
   rmdir --ignore-fail-on-non-empty "$ws/src/environment"
