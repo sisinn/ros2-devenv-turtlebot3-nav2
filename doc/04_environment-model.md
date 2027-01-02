@@ -15,6 +15,7 @@
 
 ```
 ros_ws/src/environment/
+  model_definition/     パッケージ model_definition。対象を探して読むPythonの部品
   body_model/
     tb3/                パッケージ tb3_body_model
       parts/            TurtleBot3の車体が共有する部品
@@ -31,6 +32,7 @@ ros_ws/src/environment/
 ```
 
 - 引数には、パッケージの名前を書かない。`tb3_operation` が、ビルドされたパッケージの中から、その名前のフォルダを探す。同じ名前が2つあると、エラーになる。
+- フォルダを探す処理と `world.yaml` を読む処理は、ROSに依存しないパッケージ `model_definition` にある。箱庭側の [hakoniwa-turtlebot3-sim](https://github.com/sisinn/hakoniwa-turtlebot3-sim) と共有するためである。`tb3_operation/environment.py` は、ビルドされたパッケージの場所を渡して、これを呼ぶ。起動の引数や、必要なファイルの一覧など、この環境に固有のものだけを持つ。
 - 探せるように、各パッケージの `CMakeLists.txt` で `ament_index_register_resource(body_model)` のように種類を登録する。
 - TurtleBot3以外の機種は、`body_model/<機種>/` と `sensor_model/<機種>/` に、別のパッケージとして加える。`tb3/parts/` はTurtleBot3専用とし、ほかの機種からは使わない。
 
@@ -67,9 +69,11 @@ flowchart LR
 | | `config/bridge.yaml` | `odom`、`tf`、`joint_states`、`cmd_vel` |
 | | `config/nav2.yaml` | Nav2の設定のうち、車体で決まる値 |
 | | `config/teleop.yaml` | 手動の速度 |
+| | `config/drive.yaml` | 車輪の間隔と半径、速度と加速度の上限、オドメトリの頻度。URDFが読む |
 | `sensor_model` | `urdf/sensors.urdf.xacro` | センサーの形と性能 |
 | | `config/calibration.yaml` | 取り付け位置 |
 | | `config/bridge.yaml` | `imu`、カメラの画像。LDS-03は、プラグインがROSに直接出すので書かない |
+| | `config/imu.yaml` | IMUの頻度と誤差。URDFが読む |
 | | `config/lidar.yaml` | なくてもよい。回りながら測るLiDARの性能（[06](06_lidar-deskew.md)） |
 | | `config/nav2.yaml` | Nav2の設定のうち、センサーで決まる値 |
 
