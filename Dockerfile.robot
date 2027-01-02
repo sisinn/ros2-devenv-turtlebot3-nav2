@@ -30,8 +30,7 @@ ENTRYPOINT ["ros-env"]
 CMD ["/opt/ros/lyrical/lib/rmw_zenoh_cpp/rmw_zenohd"]
 
 
-# What Nav2 and SLAM need to build and to run. Their RViz plugins are among their
-# packages, hence RViz.
+# What Nav2 and SLAM need to build and to run, without RViz
 FROM robot-driver AS robot-onboard
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -41,14 +40,10 @@ RUN apt-get update \
         libgraphicsmagick++1-dev \
         liblapack-dev \
         libomp-dev \
-        libqt6statemachine6 \
         libsuitesparse-dev \
         libtbb-dev \
         nlohmann-json3-dev \
         python3-typeshed \
-        qt6-base-dev \
-        qt6-scxml-dev \
-        qtbase5-dev \
         ros-lyrical-angles \
         ros-lyrical-backward-ros \
         ros-lyrical-behaviortree-cpp \
@@ -65,11 +60,6 @@ RUN apt-get update \
         ros-lyrical-ompl \
         ros-lyrical-point-cloud-transport \
         ros-lyrical-robot-localization \
-        ros-lyrical-rviz-common \
-        ros-lyrical-rviz-default-plugins \
-        ros-lyrical-rviz-ogre-vendor \
-        ros-lyrical-rviz-rendering \
-        ros-lyrical-rviz2 \
     && rm -rf /var/lib/apt/lists/*
 
 FROM robot-onboard AS robot-onboard-debug

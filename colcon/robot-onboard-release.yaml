@@ -21,6 +21,9 @@ build:
     - "-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG"
     - "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG"
     - -DBUILD_TESTING=OFF
+    # No RViz in the robot. This is for slam_toolbox, see patches/. compose.robot.yaml
+    # hides nav2_rviz_plugins.
+    - -DBUILD_RVIZ_PLUGIN=OFF
 test:
   base-paths: *paths
   packages-skip: [nav2_system_tests]

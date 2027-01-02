@@ -48,6 +48,9 @@ services:
     <<: *common
     profiles: [build]
     command: [colcon, build]
+    # An empty folder in its place, because there is no RViz in the robot. With
+    # packages-skip, colcon would stop at navigation2, which names it as a dependency.
+    tmpfs: [/ws/src/planning/navigation2/nav2_rviz_plugins]
     environment:
       <<: *environment
       MAKEFLAGS: ${ROS_MAKEFLAGS:--j4}

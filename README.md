@@ -237,7 +237,7 @@ docker compose exec dev ros-env colcon build       # 10分ほどかかる
 | `gazebo`（標準） | 実機のドライバを除くすべて | Gazeboでのシミュレーション |
 | `core` | `gazebo` から、`ros_ws/src/simulation/` を除いたもの | シミュレータなしで、Nav2などをビルドする。ロボットは別に動かす |
 | `robot-pc-debug`、`robot-pc-release` | `core` と同じ | 実機を、PCのNav2で動かす |
-| `robot-onboard-debug`、`robot-onboard-release` | `core` に、実機のドライバを加えたもの | 実機の中で、Nav2も動かす |
+| `robot-onboard-debug`、`robot-onboard-release` | `core` に実機のドライバを加え、RVizに関わるものを除いたもの | 実機の中で、Nav2も動かす |
 | `robot-driver` | 実機のドライバと、点群の歪みの補正 | `robot-pc-*` のときに、ロボットで使う |
 
 `debug` は、`-O2` で最適化し、`assert` とデバッグ情報を残す。`release` は、`-O3` で最適化し、どちらも外す。`robot-onboard-*` と `robot-driver` は、次のコマンドではビルドしない。「実機で動かす」を見る。
@@ -459,7 +459,7 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 
 元に戻すときは、`colcon build --packages-select <パッケージ> --cmake-clean-cache` を実行する。
 
-**変更を残す**：`ros_ws` はGitで管理しない。変更を残すときは、元のリポジトリをGitHubでフォークしてブランチにpushし、`ws.repos` の `url` と `version` をそれに変える。`ros_ws/src/environment/` は自分たちのリポジトリなので、フォークせず、その中で `git switch main` を実行してから編集し、コミットしてpushする。新しいタグを付けたら、`ws.repos` の `version` をそれに変える。
+**変更を残す**：`ros_ws` はGitで管理しない。変更を残すときは、元のリポジトリをGitHubでフォークしてブランチにpushし、`ws.repos` の `url` と `version` をそれに変える。`ros_ws/src/environment/` は自分たちのリポジトリなので、フォークせず、その中で `git switch main` を実行してから編集し、コミットしてpushする。新しいタグを付けたら、`ws.repos` の `version` をそれに変える。`slam_toolbox` には、`setup.sh` が `patches/slam_toolbox.patch` を当てるので、はじめから変更が1つある。フォークするときは、それもコミットに含める。
 
 ## 実機で動かす
 
@@ -574,6 +574,8 @@ docker compose exec dev ros-env bash -c \
   'rviz2 -d $(ros2 pkg prefix --share nav2_bringup)/rviz/nav2_default_view.rviz'
 ```
 
+ロボットにはRVizが入っていないので、ロボットでの起動には、いつも `use_rviz:=False` を付ける。
+
 どちらの場合も、PCから手動で割り込める。[手動で操作する](#手動で操作する) の `joy.py` を実行する。指令を切り替えるノードは、いつもロボットの中で動いているので、`nav2_teleop_launch.py` は要らない。
 
 - 地図を作ってから走るときは、自分の部屋をワールドとして加え、`slam:=True` の代わりに `world_model:=<名前>` を付ける。手順は [model-definition-turtlebot3-nav2](https://github.com/sisinn/model-definition-turtlebot3-nav2) の `add-model.md` にある。
@@ -610,7 +612,8 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 | ファイル | 役割 |
 |---|---|
 | `ws.repos` | ソースからビルドするリポジトリの一覧と、置き場所 |
-| `setup.sh` | `ros_ws` とプロファイルごとの出力先を作り、`ws.repos` のリポジトリを取得する |
+| `setup.sh` | `ros_ws` とプロファイルごとの出力先を作り、`ws.repos` のリポジトリを取得して、`patches/` を当てる |
+| `patches/slam_toolbox.patch` | `slam_toolbox` に、RVizのパネルをビルドしない設定（`BUILD_RVIZ_PLUGIN`）を加える。標準の動きは変わらない |
 | `Dockerfile` | 共通イメージに、ビルドと実行に必要なパッケージを加える |
 | `colcon/<プロファイル>.yaml` | `colcon` の標準の設定。`PROFILE` で選んだものが使われる |
 | `add-model.md` | ワールド、車体、センサーを加える手順 |

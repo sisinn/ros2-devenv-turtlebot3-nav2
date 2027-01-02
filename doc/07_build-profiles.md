@@ -58,9 +58,21 @@ Nav2をPCで動かす場合と、ロボットで動かす場合の両方を、�
 | `platform` を、`none` と `remote` に分ける | `remote` では、Nav2の指令を `/cmd_vel` ではなく `/cmd_vel_auto` に送る。ロボットの中の `twist_mux` と `stop.py` を必ず通すためである |
 | `compose.robot.yaml` と `Dockerfile.robot` は、`ros2-devenv` を使わない | 共通イメージにはGazeboが入っている。ロボットに置くものも減る |
 | `turtlebot3_node` は、ソースの `2.4.1` をビルドする | aptの `2.4.0` は、`libturtlebot3_node_lib.so` がパッケージに入っておらず、起動しない |
+| `robot-onboard-*` は、RVizに関わるものをビルドしない | 表示はPCで行う。イメージも、ビルドするものも小さくなる |
 | 車輪の間隔と半径は、URDFから読む | 同じ値を2か所に書かない |
 
 - デバッグ用でも `-O0` にしないのは、制御の周期に間に合わないおそれがあるためである。
+
+**RVizに関わるものの外し方**
+
+| 対象 | 方法 |
+|---|---|
+| `nav2_rviz_plugins` | ビルド用のコンテナで、そのフォルダに空の `tmpfs` を重ねて、`colcon` から見えなくする。`packages-skip` では、依存先として名前のある `navigation2` が止まる |
+| `slam_toolbox` のRVizのパネル | 本体と同じパッケージで、外す設定がない。`patches/slam_toolbox.patch` で `BUILD_RVIZ_PLUGIN` を加え、`robot-onboard-*` だけで `OFF` にする |
+| イメージの中のRVizとQt | `Dockerfile.robot` に書かない |
+
+- パッチは `setup.sh` が当てる。`slam_toolbox` の版を変えて合わなくなったら、そこでエラーになる。
+- 実機用の `Dockerfile` を別に持つので、PC用のプロファイルは変わらない。
 
 **IMUの扱い**
 
@@ -159,6 +171,8 @@ IMUは、ロボットの基板（OpenCR）に載っている。どの実機の�
 | PCの `/joy` で手動操作 | 0.5m進み、離すと止まった |
 | arm64用のaptのパッケージ | `robot-onboard-*` の分も、すべてそろう。動かしたのは `robot-driver` の分だけ |
 
+- RVizに関わるものを外した後の `robot-onboard-release`（amd64）は、53パッケージ、6分39秒で、SLAMの走行も3か所すべてに到着した（ずれ0.19〜0.24m）。足りないライブラリはない。`install` は229MBから226MB、イメージは5.98GBから5.66GBになった。PC用の `slam_toolbox` には、今までどおりRVizのパネルが入る。
+- イメージの残りのうち、約1.7GBはコンパイラなど、ビルドにだけ要るものである。Qt5の一部も残るが、`nav2_waypoint_follower` が使うOpenCVの部品で、RVizのものではない。
 - エミュレーションでは、`robot-onboard-*` をビルドしていない。1〜2時間かかる見込みである。
 - Composeの `platform` は、イメージの作成には効かない。`build.platforms` も書かないと、PC用のイメージができ、エラーも出ない。
 - まねたロボットには、滑りのほかの誤差がない。実機の精度は分からない。

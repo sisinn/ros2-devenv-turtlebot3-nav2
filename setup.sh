@@ -35,3 +35,10 @@ if [ -d "$ws/src/environment" ]; then
 fi
 # Repositories that are there already stay as they are
 uvx --from vcs2l vcs import --skip-existing --input ws.repos "$ws/src"
+# Without the panel for RViz, slam_toolbox can be built where there is no RViz: in the
+# robot. The patch only adds the option. It stops here if it does not fit the version.
+patch="$PWD/patches/slam_toolbox.patch"
+slam="$ws/src/localization/slam_toolbox"
+if ! git -C "$slam" apply --reverse --check "$patch" 2>/dev/null; then
+  git -C "$slam" apply "$patch"
+fi
