@@ -222,6 +222,7 @@ ros2 run tb3_operation navigate.py --world-model my_room                        
 
 - リンク `base_footprint`（地面の高さ）と `base_link` は、必ず残す。センサーは `base_link` に付く。
 - 車輪の間隔は、`drive.yaml` の `wheel_separation` の1か所だけに書く。位置と駆動の計算で値が違うと、オドメトリがずれる。
+- 車輪の高さは、`drive.yaml` の `wheel_radius` から計算する。見た目の形（`tire.dae`）の大きさは変わらない。
 - 形のファイルは、`package://${body_share}/meshes/<ファイル>` と書く。
 
 **`config/nav2.yaml` の値**
@@ -365,5 +366,5 @@ SLAMでは、端末1に `slam:=True`、端末2に `--slam` を加える。1回�
 | `Detected jump back in time` が続き、Nav2が落ちる | 前の起動が残り、シミュレーションが2つ動いている。`docker compose restart dev` で、すべて止める |
 | `Failed to make progress` で止まる | `inflation_radius`、`vx_std`、`vx_max`（3章） |
 | `nav2=SUCCEEDED` なのに、ずれが大きくて `NG` になる | `map_origin`（2.5節）。どの目的地でも同じ向きにずれるなら、これが原因である |
-| `world.yaml: … is outside of bounds` | `start` か `goals` が `bounds` の外にある（2.3節） |
+| `<ワールド>/world.yaml: … is outside of bounds` | `start` か `goals` が `bounds` の外にある（2.3節） |
 | `navigate.py` の目的地がおかしい | `--world-model` を付けたか |
