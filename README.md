@@ -492,7 +492,7 @@ docker run -d --name binfmt --privileged alpine \
 
 使い終わったら、`docker rm -f binfmt` で元に戻す。
 
-その後、ロボットの `PROFILE` を指定して、イメージを作り、ビルドする。次は `robot-driver` の例である。
+その後、ロボットの `PROFILE` を指定して、ビルド用のイメージを作り、ビルドする。次は `robot-driver` の例である。
 
 ```bash
 PROFILE=robot-driver docker compose -f compose.robot.yaml build build
@@ -514,7 +514,7 @@ OPENCR_DEVICE=/dev/ttyACM0            # 車輪とIMUの基板
 LIDAR_DEVICE=/dev/ttyUSB0             # LiDAR
 ```
 
-イメージを作る。aptのパッケージを入れるだけで、Nav2などのビルドはしない。
+実行用のイメージを作る。aptのパッケージを入れるだけで、Nav2などのビルドはしない。コンパイラは入らず、大きさは `robot-driver` が約1.5GB、`robot-onboard-*` が約2GBである。
 
 ```bash
 docker compose build robot
@@ -522,7 +522,7 @@ docker compose build robot
 
 ### 3. ビルドの結果をコピーして、起動する
 
-ビルドするたびに、PCでこのリポジトリのフォルダから、次を実行する。`<ロボット>` は `ユーザー名@アドレス` である。リポジトリを `~/work/` に置いた例なので、`ros_ws` がその隣になるように、コピー先を変える。
+ビルドするたびに、PCでこのリポジトリのフォルダから、次を実行する。`<ロボット>` は `ユーザー名@アドレス` である。送る量は、`robot-onboard-debug` が約2GBで、そのほかは約230MB以下である（2回目からは、変わった分だけ）。リポジトリを `~/work/` に置いた例なので、`ros_ws` がその隣になるように、コピー先を変える。
 
 ```bash
 rsync -a --delete --mkpath ../ros_ws/out/robot-driver/install/ <ロボット>:work/ros_ws/out/robot-driver/install/
@@ -574,7 +574,7 @@ docker compose exec dev ros-env bash -c \
   'rviz2 -d $(ros2 pkg prefix --share nav2_bringup)/rviz/nav2_default_view.rviz'
 ```
 
-ロボットにはRVizが入っていないので、ロボットでの起動には、いつも `use_rviz:=False` を付ける。
+ロボットにはRVizが入っていないので、ロボットでの起動には、いつも `use_rviz:=False` を付ける。OpenCVも入れていないので、目的地で写真を撮るNav2のプラグイン（`PhotoAtWaypoint`）は使えない。
 
 どちらの場合も、PCから手動で割り込める。[手動で操作する](#手動で操作する) の `joy.py` を実行する。指令を切り替えるノードは、いつもロボットの中で動いているので、`nav2_teleop_launch.py` は要らない。
 
@@ -633,7 +633,7 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 | `src/tb3_gazebo/` | 指定したワールド、車体、センサーでGazeboを起動し、オドメトリを計算する。`tb3_operation` の起動ファイルが使う。[中のREADME](src/tb3_gazebo/README.md) |
 | `src/gazebo_turning_2dlidar_system/` | 回りながら測るLiDARを再現する、Gazeboのプラグイン。仕組みと設定は [中のREADME](src/gazebo_turning_2dlidar_system/README.md) にある |
 | `src/tb3_robot/` | 実機のドライバと、それと一緒に動かすものを起動する。[中のREADME](src/tb3_robot/README.md) |
-| `compose.robot.yaml`、`Dockerfile.robot` | 実機の中のコンテナと、そのためのビルド。単独で使い、`ros2-devenv` は要らない |
+| `compose.robot.yaml`、`Dockerfile.robot` | 実機の中で使うコンテナ（`robot`）と、そのためにPCでビルドするコンテナ（`build`）。イメージは別々である。単独で使い、`ros2-devenv` は要らない |
 | `compose.remote.yaml` | PCのコンテナを、実機につなぐ |
 | `compose.joy.yaml` | Joypadをコンテナに渡す |
 | そのほかの `compose*.yaml` | 画面やGPUの設定を `ros2-devenv` から読み込む |

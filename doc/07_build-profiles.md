@@ -58,6 +58,8 @@ Nav2をPCで動かす場合と、ロボットで動かす場合の両方を、�
 | `platform` を、`none` と `remote` に分ける | `remote` では、Nav2の指令を `/cmd_vel` ではなく `/cmd_vel_auto` に送る。ロボットの中の `twist_mux` と `stop.py` を必ず通すためである |
 | `compose.robot.yaml` と `Dockerfile.robot` は、`ros2-devenv` を使わない | 共通イメージにはGazeboが入っている。ロボットに置くものも減る |
 | `turtlebot3_node` は、ソースの `2.4.1` をビルドする | aptの `2.4.0` は、`libturtlebot3_node_lib.so` がパッケージに入っておらず、起動しない |
+| ロボット用のイメージは、ビルド用（`<PROFILE>-build`）と実行用（`<PROFILE>`）に分ける | ロボットではビルドしないので、コンパイラは要らない。実行用は `ros:lyrical-ros-core` から作る |
+| 実行用のイメージに `cv_bridge` を入れない | OpenCVが約1.4GBある。使うのは、標準では使わないプラグイン `PhotoAtWaypoint` だけ |
 | `robot-onboard-*` は、RVizに関わるものをビルドしない | 表示はPCで行う。イメージも、ビルドするものも小さくなる |
 | 車輪の間隔と半径は、URDFから読む | 同じ値を2か所に書かない |
 
@@ -172,11 +174,27 @@ IMUは、ロボットの基板（OpenCR）に載っている。どの実機の�
 | arm64用のaptのパッケージ | `robot-onboard-*` の分も、すべてそろう。動かしたのは `robot-driver` の分だけ |
 
 - RVizに関わるものを外した後の `robot-onboard-release`（amd64）は、53パッケージ、6分39秒で、SLAMの走行も3か所すべてに到着した（ずれ0.19〜0.24m）。足りないライブラリはない。`install` は229MBから226MB、イメージは5.98GBから5.66GBになった。PC用の `slam_toolbox` には、今までどおりRVizのパネルが入る。
-- イメージの残りのうち、約1.7GBはコンパイラなど、ビルドにだけ要るものである。Qt5の一部も残るが、`nav2_waypoint_follower` が使うOpenCVの部品で、RVizのものではない。
+
+**ビルド用と実行用のイメージ（amd64）**
+
+| | ビルド用 | 実行用 |
+|---|---|---|
+| `robot-driver` | 1.48GB | 1.45GB |
+| `robot-onboard-release` | 5.47GB | 1.97GB |
+| `robot-onboard-debug`（実行用に `gdb` を加える） | 5.47GB | 2.00GB |
+
+- 実行用のイメージで、`install/` のすべてのプログラムとライブラリを `ldd` で調べた。足りないのは、わざと外した `libphoto_at_waypoint.so` のものだけである。起動ファイルなどが使うPythonのモジュールも、そろっている。
+- 実行用のイメージで、`robot-onboard-release` はSLAMで3か所すべてに到着した（ずれ0.14〜0.21m）。`robot-onboard-debug` も、最初からビルドして（53パッケージ、8分45秒）、同じく到着した（ずれ0.14〜0.23m）。`gdb` でソースの行が見える。`install` は2.1GBある。
+- `robot-driver` も、実行用のイメージで起動し、旋回中の歪みの補正は前と同じだった。
+- **`Dockerfile.robot` のビルド用にパッケージを加えたら、実行用にも要るかを確かめる。** 足りないと、ビルドは通り、ロボットで起動したときに初めてエラーになる。
+- ビルド用のコンテナには `RMW_IMPLEMENTATION` を渡さない。CMakeが、そのRMWを探して止まる。
+
+**そのほか**
+
 - エミュレーションでは、`robot-onboard-*` をビルドしていない。1〜2時間かかる見込みである。
 - Composeの `platform` は、イメージの作成には効かない。`build.platforms` も書かないと、PC用のイメージができ、エラーも出ない。
 - まねたロボットには、滑りのほかの誤差がない。実機の精度は分からない。
-- 走行は、それぞれ1回か2回である。`robot-pc-release` と `robot-onboard-debug` は、ビルドしていない。
+- 走行は、それぞれ1回か2回である。`robot-pc-release` は、`slam_toolbox` とその依存先だけをビルドした。
 
 ---
 

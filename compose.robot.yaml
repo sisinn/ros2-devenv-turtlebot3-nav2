@@ -3,24 +3,24 @@
 name: tb3-robot
 
 x-common: &common
-  image: ros-tb3-${PROFILE:?robot-driver, robot-onboard-debug or robot-onboard-release}:lyrical
-  build:
-    context: .
-    dockerfile: Dockerfile.robot
-    target: ${PROFILE}
-    # That of the computer in the robot. The one below is only for running: without
-    # this one, the PC would build an image for itself.
-    platforms: ["${ROBOT_PLATFORM:-linux/arm64}"]
+  # That of the computer in the robot. Only for running: without "platforms" below, the
+  # PC would build an image for itself.
   platform: ${ROBOT_PLATFORM:-linux/arm64}
   init: true
   security_opt: ["no-new-privileges:true"]
   user: ${HOST_UID:-1000}:${HOST_GID:-1000}
 
 services:
-  # In the robot
+  # In the robot. Its image has no compiler.
   robot:
     <<: *common
-    environment: &environment
+    image: ros-tb3-${PROFILE:?robot-driver, robot-onboard-debug or robot-onboard-release}:lyrical
+    build: &image
+      context: .
+      dockerfile: Dockerfile.robot
+      target: ${PROFILE}
+      platforms: ["${ROBOT_PLATFORM:-linux/arm64}"]
+    environment:
       # For logs. This user may have no other folder.
       HOME: /tmp
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
@@ -46,13 +46,17 @@ services:
   # On the PC: docker compose -f compose.robot.yaml run --rm build
   build:
     <<: *common
+    image: ros-tb3-${PROFILE}-build:lyrical
+    build:
+      <<: *image
+      target: ${PROFILE}-build
     profiles: [build]
     command: [colcon, build]
     # An empty folder in its place, because there is no RViz in the robot. With
     # packages-skip, colcon would stop at navigation2, which names it as a dependency.
     tmpfs: [/ws/src/planning/navigation2/nav2_rviz_plugins]
     environment:
-      <<: *environment
+      HOME: /tmp
       MAKEFLAGS: ${ROS_MAKEFLAGS:--j4}
       COLCON_DEFAULTS_FILE: /colcon/${PROFILE}.yaml
     volumes:
