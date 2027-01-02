@@ -5,6 +5,7 @@
 ```
 ros_ws/src/environment/    setup.sh が model-definition-turtlebot3-nav2 を取得した場所
   add-model.md          この手順書と同じ内容
+  model_definition/     対象を名前で探して読むPythonの部品。対象を加えるときは変えない
   body_model/
     tb3/                パッケージ tb3_body_model
       parts/            TurtleBot3の車体が共有する部品
@@ -212,14 +213,15 @@ ros2 run tb3_operation navigate.py --world-model my_room                        
 
 | ファイル | 変えるところ |
 |---|---|
-| `urdf/body.urdf.xacro` | 筐体の形、質量、車輪の間隔、キャスターの位置、最高速度 |
+| `urdf/body.urdf.xacro` | 筐体の形、質量、キャスターの位置 |
+| `config/drive.yaml` | 車輪の間隔と半径、最高の速度と加速度、`/odom` と `/joint_states` の頻度。必ず要る |
 | `meshes/` | 筐体の形のファイル。元のファイルのライセンスを確かめ、出典をxacroの先頭に書く |
 | `config/nav2.yaml` | 下の表 |
 | `config/teleop.yaml` | 手動の速度 |
 | `config/bridge.yaml` | 車輪だけの車体なら、変えない |
 
 - リンク `base_footprint`（地面の高さ）と `base_link` は、必ず残す。センサーは `base_link` に付く。
-- 車輪の間隔は、`wheel_separation` の1か所だけに書く。位置と駆動の計算で値が違うと、オドメトリがずれる。
+- 車輪の間隔は、`drive.yaml` の `wheel_separation` の1か所だけに書く。位置と駆動の計算で値が違うと、オドメトリがずれる。
 - 形のファイルは、`package://${body_share}/meshes/<ファイル>` と書く。
 
 **`config/nav2.yaml` の値**
@@ -246,6 +248,7 @@ LiDARの高さなどが変わるので、センサーの一式も作る（4章�
 |---|---|
 | `config/calibration.yaml` | 取り付け位置。1段目は車体から一式まで、2段目は一式から各センサーまで |
 | `config/lidar.yaml` | LiDARの点の数、回転の速さ、測れる距離、ドライバの時刻と点の順番。回りながら測るLiDARだけに要る |
+| `config/imu.yaml` | IMUの頻度と誤差。必ず要る |
 | `config/camera.yaml` | カメラの画角、解像度、更新の頻度、見える距離。`r200.urdf.xacro` を使う一式だけに要る |
 | `urdf/sensors.urdf.xacro` | 使うセンサーの一覧。`parts/` の部品を読み込んで並べる |
 | `config/bridge.yaml` | ROSに渡すtopic |
@@ -353,6 +356,7 @@ SLAMでは、端末1に `slam:=True`、端末2に `--slam` を加える。1回�
 |---|---|
 | `no body_model "…"` | 名前の間違い。フォルダを加えた後に、ビルドしたか。新しいパッケージなら、コンテナに入り直したか |
 | `… lacks: …` | 表示されたファイルを加えて、ビルドし直す |
+| `… lacks: config/drive.yaml` か `config/imu.yaml` | 定義が `0.0.6` までのときに作った対象には、このファイルがない。近い対象のものをコピーして値を直し、xacroも、それを読む形に変える。コピー元の `urdf/body.urdf.xacro` か `urdf/sensors.urdf.xacro` の `xacro.load_yaml` の行が手本になる |
 | `more than one …` | 同じ名前の対象が2つある。表示された一方の名前を変える |
 | `world.yaml names no map` | 地図がない。`slam:=True` を付けるか、2.5節のとおりに登録する |
 | `The yaml dictionary has no key '…'` | `calibration.yaml` に、そのセンサーのリンクがない |

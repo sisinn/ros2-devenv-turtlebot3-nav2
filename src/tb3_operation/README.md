@@ -265,7 +265,7 @@ ros2 launch tb3_operation joy_launch.py
 | `scripts/navigate.py` | 目的地を回り、シミュレータ上の実際の位置で判定する |
 | `config/nav2.yaml` | Nav2の標準の設定から、どのロボットにも共通で変える値 |
 | `config/teleop.yaml` | ボタンの番号、`twist_mux` の優先度と待ち時間 |
-| `tb3_operation/environment.py` | 引数で指定された対象のフォルダを探す |
+| `tb3_operation/environment.py` | 引数で指定された対象のフォルダを探す。探して読む処理は、`ros_ws/src/environment/` にあるパッケージ `model_definition` を使う |
 | `tb3_operation/platforms.py` | 引数 `platform` で選ばれたものを起動し、`use_sim_time` を決める |
 | `tb3_operation/robot.py` | 車体とセンサーをまとめ、`robot_state_publisher` を起動する。どの `platform` でも共通 |
 | `urdf/robot.urdf.xacro` | 車体にセンサーを付けて、1つのロボットにまとめる |

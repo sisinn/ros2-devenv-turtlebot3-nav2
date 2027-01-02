@@ -15,6 +15,7 @@
 
 ```
 ros_ws/src/environment/
+  model_definition/     パッケージ model_definition。対象を探して読むPythonの部品
   body_model/
     tb3/                パッケージ tb3_body_model
       parts/            TurtleBot3の車体が共有する部品
@@ -31,6 +32,7 @@ ros_ws/src/environment/
 ```
 
 - 引数には、パッケージの名前を書かない。`tb3_operation` が、ビルドされたパッケージの中から、その名前のフォルダを探す。同じ名前が2つあると、エラーになる。
+- フォルダを探す処理と `world.yaml` を読む処理は、ROSに依存しないパッケージ `model_definition` にある。箱庭側の [hakoniwa-turtlebot3-sim](https://github.com/sisinn/hakoniwa-turtlebot3-sim) と共有するためである。`tb3_operation/environment.py` は、ビルドされたパッケージの場所を渡して、これを呼ぶ。起動の引数や、必要なファイルの一覧など、この環境に固有のものだけを持つ。
 - 探せるように、各パッケージの `CMakeLists.txt` で `ament_index_register_resource(body_model)` のように種類を登録する。
 - TurtleBot3以外の機種は、`body_model/<機種>/` と `sensor_model/<機種>/` に、別のパッケージとして加える。`tb3/parts/` はTurtleBot3専用とし、ほかの機種からは使わない。
 
@@ -67,9 +69,11 @@ flowchart LR
 | | `config/bridge.yaml` | `odom`、`tf`、`joint_states`、`cmd_vel` |
 | | `config/nav2.yaml` | Nav2の設定のうち、車体で決まる値 |
 | | `config/teleop.yaml` | 手動の速度 |
+| | `config/drive.yaml` | 車輪の間隔と半径、速度と加速度の上限、オドメトリの頻度。URDFが読む |
 | `sensor_model` | `urdf/sensors.urdf.xacro` | センサーの形と性能 |
 | | `config/calibration.yaml` | 取り付け位置 |
 | | `config/bridge.yaml` | `imu`、カメラの画像。LDS-03は、プラグインがROSに直接出すので書かない |
+| | `config/imu.yaml` | IMUの頻度と誤差。URDFが読む |
 | | `config/lidar.yaml` | なくてもよい。回りながら測るLiDARの性能（[06](06_lidar-deskew.md)） |
 | | `config/nav2.yaml` | Nav2の設定のうち、センサーで決まる値 |
 
@@ -202,6 +206,23 @@ flowchart LR
 | 7章：地図がない、校正ファイルにリンクがない | 手順書に書いたエラーが出た |
 
 画面を使う確認の項目（6章の2）、新しい種類のセンサー、左右の車輪の差で曲がらない車体、アームは、試していない。
+
+### 共通パッケージ `model_definition` への置き換え（2027年1月2日）
+
+定義を `0.0.6` から `0.0.7` に上げ、`ros_ws` の複製で確かめた。画面はなし、ワールドは `tb3_sandbox` である。
+
+| 項目 | 結果 |
+|---|---|
+| BurgerとWaffleのURDF（`use_camera` の有無で計4通り）を、`0.0.6` のものと比べる | 数値はすべて同じ。違いは `1` と `1.0` のような書き方と、コメントだけ |
+| Nav2に渡す設定（2つのワールド、2つの車体、地図ありとSLAMの計8通り）を、変更前のコードのものと比べる | すべて一致 |
+| ない名前を指定する、`drive.yaml` か `imu.yaml` を消す | 使える名前か、足りないファイルの名前を示すエラーになった |
+| `gazebo`、Waffle、地図ありとSLAM（各1回） | 3か所すべてに到着。ずれは地図あり0.09〜0.19m、SLAM 0.10〜0.19m |
+| `gazebo`、Burger、地図あり | 5回のうち3回は、3か所すべてに到着。ずれ0.06〜0.23m。2回は起動の段階で失敗した（下） |
+| `core` を何もない状態からビルドし、`platform:=loopback` で走る | 53パッケージ、9分51秒。3か所すべてに到着 |
+| `robot-driver`（amd64）をビルドし、実行用のイメージで読み込む | 9パッケージ、30秒。`model_definition` と `tb3_operation.environment` を読み込め、URDFから求めた車輪の寸法も正しい |
+
+- **Burgerの失敗した2回は、`core` をビルドしながら、2つを同時に起動したときのものである。** Nav2は起動していたが、`navigate.py` が `did not become active` と表示して終わった。READMEの「分かっている問題」にある、応答が失われる症状とみられる。ビルドの後に、CPUを分けて走らせ直した2回では起きなかった。
+- 到着したBurgerの3回のうち1回は、途中で `Failed to make progress` を4回繰り返し、自分で回復した。3か所目に63秒かかった（ほかは21秒）。このときも `core` をビルドしていた。変更前のコードでも1回走らせ、ずれ0.11〜0.20mで到着した。回数が少なく、起きやすさの差は分からない。
 
 ---
 

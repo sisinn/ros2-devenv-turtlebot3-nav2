@@ -202,7 +202,7 @@ flowchart LR
    ├ src/bringup/tb3_operation/    コンテナの中でだけ、このリポジトリの src/tb3_operation/ が見える
    ├ src/simulation/gazebo_turning_2dlidar_system/、tb3_gazebo/    同じように、このリポジトリの src/ の中が見える
    ├ src/robot/tb3_robot/          同じように、このリポジトリの src/tb3_robot/ が見える
-   ├ src/environment/              ワールド、車体、センサーの定義（model-definition-turtlebot3-nav2）
+   ├ src/environment/              ワールド、車体、センサーの定義と、それを読む部品（model-definition-turtlebot3-nav2）
    ├ out/<プロファイル>/           ビルドの結果（build/、install/、log/）
    └ build/、install/、log/       いつも空。コンテナの中で、out/ の中のものが見える
 ```
@@ -260,6 +260,18 @@ docker compose exec dev ros-env ros2 run tb3_operation navigate.py --platform no
 `platform:=none` のときは、`/scan`、`/odom`、`/imu`、`/joint_states`、TFを、別に動かしたロボットが出す。Nav2が直接使うのは `/scan`、`/odom`、TFで、IMUは `/odom` の計算に使われる。時刻はPCの時刻を使う（`use_sim_time` の標準は `False`）。Gazeboを起動するときは、自動で `True` になる。`navigate.py` は、実際の位置を調べられないので、Nav2の報告だけで判定する。
 
 **プロファイルができる前のワークスペースを使うとき**：`docker compose down` の後に `./setup.sh` を実行する。今までのビルドの結果は `ros_ws/out/gazebo/` に移り、そのまま使える。その後、`docker compose up -d` と `colcon build` を実行する。
+
+**`ros_ws/src/environment/` が古いワークスペースを使うとき**：`setup.sh` は、すでにあるリポジトリの版を変えない。`ws.repos` の版が `0.0.7` に上がる前に作ったワークスペースでは、起動ファイルと `navigate.py` が `No module named 'model_definition'` というエラーで終わる。次のように、手動で切り替える。
+
+```bash
+git -C ../ros_ws/src/environment status            # 自分の変更があれば、先にブランチにコミットする
+git -C ../ros_ws/src/environment fetch --tags
+git -C ../ros_ws/src/environment switch --detach 0.0.7
+docker compose exec dev ros-env colcon build       # 使うプロファイルごとに行う
+```
+
+- コンテナの `bash` に入っていたときは、ビルドの後に入り直す。入り直すまで、新しいパッケージ `model_definition` は見つからない。
+- 自分のブランチで対象を加えていたときは、切り替える代わりに、そのブランチで `git merge 0.0.7` を実行する。自分で加えた車体には `config/drive.yaml`、センサーには `config/imu.yaml` も要る。直し方は [add-model.md](add-model.md) の7章にある。
 
 ## 実行
 
@@ -360,9 +372,12 @@ docker compose exec dev ros-env ros2 run tb3_operation navigate.py --world-model
 |---|---|---|
 | `world_model/<ワールド>/` | `<ワールド>_world`。1つずつ分かれている | Gazeboのワールド、地図、開始位置、目的地 |
 | `body_model/tb3/<車体>/` | `tb3_body_model` | 車体の形、駆動、手動の速度、Nav2に伝える半径と速度 |
-| `sensor_model/tb3/<センサー>/` | `tb3_sensor_model` | センサーの形、取り付け位置、LiDARの性能、Nav2に伝える `scan` の設定 |
+| `sensor_model/tb3/<センサー>/` | `tb3_sensor_model` | センサーの形、取り付け位置、LiDARとIMUの性能、Nav2に伝える `scan` の設定 |
+| `model_definition/` | `model_definition` | 上の対象を名前で探して読むPythonの部品。`tb3_operation` が使う |
 
 起動ファイルは、車体にセンサーを付けて1つのロボットにまとめ、GazeboとRVizの両方で使う。`tb3/parts/` には、TurtleBot3の車輪やLiDARなど、共通の部品がある。
+
+車輪の寸法、速度と加速度の上限は、車体の `config/drive.yaml` にある。実機のドライバに渡す車輪の寸法も、この値である。IMUの頻度と誤差は、センサーの `config/imu.yaml` にある。どちらも、自分で加える対象にも必ず要る。
 
 新しいワールド、車体、センサーを加える手順は [add-model.md](add-model.md) にある。
 
