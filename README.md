@@ -261,7 +261,7 @@ docker compose exec dev ros-env ros2 run tb3_operation navigate.py --platform no
 
 **プロファイルができる前のワークスペースを使うとき**：`docker compose down` の後に `./setup.sh` を実行する。今までのビルドの結果は `ros_ws/out/gazebo/` に移り、そのまま使える。その後、`docker compose up -d` と `colcon build` を実行する。
 
-**`ros_ws/src/environment/` が古いワークスペースを使うとき**：`setup.sh` は、すでにあるリポジトリの版を変えない。`ws.repos` の版が `0.0.7` に上がる前に作ったワークスペースでは、起動ファイルと `navigate.py` が `No module named 'model_definition'` というエラーで終わる。次のように、手動で切り替える。
+**`ros_ws/src/environment/` が古いワークスペースを使うとき**：`setup.sh` は、すでにあるリポジトリの版を変えず、`ws.repos` と違うものを最後に警告する（`WARNING: not at the version in ws.repos`）。`ws.repos` の版が `0.0.7` に上がる前に作ったワークスペースでは、起動ファイルと `navigate.py` が `No module named 'model_definition'` というエラーで終わる。次のように、手動で切り替える。
 
 ```bash
 git -C ../ros_ws/src/environment status            # 自分の変更があれば、先にブランチにコミットする
@@ -627,7 +627,7 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 | ファイル | 役割 |
 |---|---|
 | `ws.repos` | ソースからビルドするリポジトリの一覧と、置き場所 |
-| `setup.sh` | `ros_ws` とプロファイルごとの出力先を作り、`ws.repos` のリポジトリを取得して、`patches/` を当てる |
+| `setup.sh` | `ros_ws` とプロファイルごとの出力先を作り、`ws.repos` のリポジトリを取得して、`patches/` を当てる。すでにあるリポジトリは変えず、版が `ws.repos` と違えば警告する |
 | `patches/slam_toolbox.patch` | `slam_toolbox` に、RVizのパネルをビルドしない設定（`BUILD_RVIZ_PLUGIN`）を加える。標準の動きは変わらない |
 | `Dockerfile` | 共通イメージに、ビルドと実行に必要なパッケージを加える |
 | `colcon/<プロファイル>.yaml` | `colcon` の標準の設定。`PROFILE` で選んだものが使われる |
