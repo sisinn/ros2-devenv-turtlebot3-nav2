@@ -29,7 +29,7 @@ FILES = {
     'sensor_model': ['urdf/sensors.urdf.xacro', 'config/calibration.yaml',
                      'config/bridge.yaml', 'config/nav2.yaml'],
 }
-# Name of the robot in Gazebo, whatever its body is
+# Name of the robot in a simulator, whatever its body is
 ROBOT = 'robot'
 
 
@@ -61,7 +61,11 @@ def resolve(folder, path):
 
 
 def load_world(name):
-    """Return world.yaml with the full paths of its files."""
+    """Return world.yaml with the full paths of its map and graph.
+
+    The model_paths stay as they are: they can be in packages of a simulator, which
+    are only there if it is built.
+    """
     folder = find('world_model', name)
     world = yaml.safe_load((folder / 'world.yaml').read_text())
     for key in ('map', 'graph'):
@@ -72,7 +76,6 @@ def load_world(name):
         for x, y in (world['start'], *world['goals']):
             if not (left < x < right and bottom < y < top):
                 raise ValueError(f'world.yaml: ({x}, {y}) is outside of bounds')
-    world['model_paths'] = [resolve(folder, path) for path in world.get('model_paths', [])]
     return world
 
 

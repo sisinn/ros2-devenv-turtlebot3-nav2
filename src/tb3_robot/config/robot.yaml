@@ -1,0 +1,27 @@
+# Parameters of the drivers, as ROBOTIS sets them in turtlebot3_bringup and
+# coin_d4_driver. Those of the wheels come from the body_model.
+/**:
+  turtlebot3_node:
+    ros__parameters:
+      enable_stamped_cmd_vel: true
+      opencr: {id: 200, baud_rate: 1000000, protocol_version: 2.0}
+      motors: {profile_acceleration_constant: 214.577, profile_acceleration: 0.0}
+      # None of these is mounted
+      sensors: {bumper_1: 0, bumper_2: 0, illumination: 0, ir: 0, sonar: 0}
+  diff_drive_controller:
+    ros__parameters:
+      odometry:
+        publish_tf: true
+        # The heading comes from the IMU, the distance from the wheels
+        use_imu: true
+        frame_id: odom
+        child_frame_id: base_footprint
+  lidar_node:
+    ros__parameters:
+      frame_id: base_scan
+      baudrate: 230400
+      # The one of the LDS-03
+      version: 4
+      reverse: false
+      # [s] until the LiDAR turns evenly
+      warmup_time: 5

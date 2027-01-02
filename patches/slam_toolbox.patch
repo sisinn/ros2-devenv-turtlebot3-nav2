@@ -1,0 +1,133 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index dfed661..5e6fa5e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -38,14 +38,18 @@ find_package(lifecycle_msgs REQUIRED)
+ find_package(bondcpp REQUIRED)
+ find_package(bond REQUIRED)
+ find_package(rclcpp_lifecycle REQUIRED)
+-find_package(rviz_common REQUIRED)
+-find_package(rviz_default_plugins REQUIRED)
+-find_package(rviz_ogre_vendor REQUIRED)
+-find_package(rviz_rendering REQUIRED)
+ find_package(interactive_markers REQUIRED)
+ 
+-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Gui Widgets Test Concurrent)
+-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Widgets Test Concurrent)
++option(BUILD_RVIZ_PLUGIN "Build the panel for RViz, which needs RViz and Qt" ON)
++if(BUILD_RVIZ_PLUGIN)
++  find_package(rviz_common REQUIRED)
++  find_package(rviz_default_plugins REQUIRED)
++  find_package(rviz_ogre_vendor REQUIRED)
++  find_package(rviz_rendering REQUIRED)
++
++  find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Gui Widgets Test Concurrent)
++  find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Widgets Test Concurrent)
++endif()
+ 
+ find_package(rclcpp_components REQUIRED)
+ 
+@@ -73,18 +77,21 @@ set(dependencies
+   bondcpp
+   bond
+   lifecycle_msgs
+-  rviz_common
+-  rviz_default_plugins
+-  rviz_ogre_vendor
+-  rviz_rendering
+   interactive_markers
+-  Qt${QT_VERSION_MAJOR}
+   rclcpp_components
+ )
++if(BUILD_RVIZ_PLUGIN)
++  list(APPEND dependencies
++    rviz_common
++    rviz_default_plugins
++    rviz_ogre_vendor
++    rviz_rendering
++    Qt${QT_VERSION_MAJOR}
++  )
++endif()
+ 
+ set(libraries
+     toolbox_common
+-    SlamToolboxPlugin
+     ceres_solver_plugin
+     decentralized_multirobot_slam_toolbox
+     async_slam_toolbox
+@@ -93,6 +100,9 @@ set(libraries
+     lifelong_slam_toolbox
+     map_and_localization_slam_toolbox
+ )
++if(BUILD_RVIZ_PLUGIN)
++  list(APPEND libraries SlamToolboxPlugin)
++endif()
+ 
+ find_package(PkgConfig REQUIRED)
+ find_package(Eigen3 REQUIRED)
+@@ -138,6 +148,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
+ )
+ 
+ #### rviz Plugin
++if(BUILD_RVIZ_PLUGIN)
+ qt_wrap_cpp(MOC_FILES rviz_plugin/slam_toolbox_rviz_plugin.hpp)
+ add_library(SlamToolboxPlugin SHARED
+   rviz_plugin/slam_toolbox_rviz_plugin.cpp
+@@ -179,6 +190,7 @@ target_link_libraries(SlamToolboxPlugin PUBLIC "${cpp_typesupport_target}")
+ target_compile_definitions(SlamToolboxPlugin PUBLIC "PLUGINLIB__DISABLE_BOOST_FUNCTIONS")
+ target_compile_definitions(SlamToolboxPlugin PRIVATE "RVIZ_DEFAULT_PLUGINS_BUILDING_LIBRARY")
+ pluginlib_export_plugin_description_file(rviz_common rviz_plugins.xml)
++endif()
+ 
+ #### Ceres Plugin
+ add_library(ceres_solver_plugin solvers/ceres_solver.cpp)
+@@ -199,9 +211,6 @@ target_link_libraries(ceres_solver_plugin PUBLIC
+   rclcpp_components::component
+   rclcpp_components::component_manager
+   rclcpp_lifecycle::rclcpp_lifecycle
+-  rviz_common::rviz_common
+-  rviz_default_plugins::rviz_default_plugins
+-  rviz_rendering::rviz_rendering
+   sensor_msgs::sensor_msgs_library
+   tf2::tf2
+   tf2_geometry_msgs::tf2_geometry_msgs
+@@ -236,9 +245,6 @@ target_link_libraries(toolbox_common PUBLIC
+   rclcpp_components::component
+   rclcpp_components::component_manager
+   rclcpp_lifecycle::rclcpp_lifecycle
+-  rviz_common::rviz_common
+-  rviz_default_plugins::rviz_default_plugins
+-  rviz_rendering::rviz_rendering
+   sensor_msgs::sensor_msgs_library
+   tf2::tf2
+   tf2_geometry_msgs::tf2_geometry_msgs
+@@ -329,13 +335,16 @@ install(TARGETS decentralized_multirobot_slam_toolbox_node
+   RUNTIME DESTINATION lib/${PROJECT_NAME}
+ )
+ 
+-install(TARGETS SlamToolboxPlugin
+-  EXPORT SlamToolboxPlugin
+-  ARCHIVE DESTINATION lib
+-  LIBRARY DESTINATION lib
+-  RUNTIME DESTINATION bin
+-  INCLUDES DESTINATION include
+-)
++if(BUILD_RVIZ_PLUGIN)
++  install(TARGETS SlamToolboxPlugin
++    EXPORT SlamToolboxPlugin
++    ARCHIVE DESTINATION lib
++    LIBRARY DESTINATION lib
++    RUNTIME DESTINATION bin
++    INCLUDES DESTINATION include
++  )
++  ament_export_targets(SlamToolboxPlugin HAS_LIBRARY_TARGET)
++endif()
+ 
+ install(DIRECTORY include/
+   DESTINATION include
+@@ -358,5 +367,4 @@ ament_export_include_directories(include)
+ ament_export_libraries(${libraries} kartoSlamToolbox)
+ ament_export_dependencies(${dependencies})
+ ament_export_dependencies(${dependencies} rosidl_default_runtime)
+-ament_export_targets(SlamToolboxPlugin HAS_LIBRARY_TARGET)
+ ament_package()

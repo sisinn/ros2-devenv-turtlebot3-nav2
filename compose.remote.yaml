@@ -1,0 +1,14 @@
+# Connects the container to a real robot, which runs compose.robot.yaml. Add this file
+# through COMPOSE_FILE in .env, and set ROBOT_ADDRESS. See README.md.
+services:
+  dev:
+    environment:
+      # DDS, the default, finds other computers by multicast, which does not get out of
+      # the network of the container. With Zenoh, one connection to one port is enough.
+      RMW_IMPLEMENTATION: rmw_zenoh_cpp
+    # The router. All nodes in this container connect to it by themselves, and it alone
+    # connects to the robot. It tries again until the robot is there.
+    command:
+      - env
+      - ZENOH_CONFIG_OVERRIDE=connect/endpoints=["tcp/${ROBOT_ADDRESS:?set it to the address of the robot}:${ROBOT_PORT:-7447}"]
+      - /opt/ros/lyrical/lib/rmw_zenoh_cpp/rmw_zenohd

@@ -1,13 +1,13 @@
 # tb3_operation
 
-シミュレーションのロボット（標準はTurtleBot3 Waffle）を、手動か、Nav2の自律走行で動かすROS 2パッケージ
+ロボット（標準はGazeboの中のTurtleBot3 Waffle）を、手動か、Nav2の自律走行で動かすROS 2パッケージ
 
 ## 使い方
 
 コマンド実行は、以下を参照ください。
 
 ```bash
-colcon build --packages-up-to tb3_operation --symlink-install     # 最初と、ファイルを加えたとき
+colcon build --packages-up-to tb3_operation tb3_gazebo --symlink-install     # 最初と、ファイルを加えたとき
 
 # 端末1：どれか1つを起動する
 ros2 launch tb3_operation nav2_launch.py headless:=False
@@ -23,13 +23,44 @@ ros2 run tb3_operation navigate.py --slam
 
 | 起動ファイル | Gazeboとロボット | 手動操作 | Nav2 |
 |---|---|---|---|
-| `simulation_launch.py` | あり | なし | なし |
 | `nav2_launch.py` | あり | なし | あり |
 | `manual_launch.py` | あり | あり | なし |
 | `nav2_teleop_launch.py` | あり | あり | あり |
 | `joy_launch.py` | なし（別に起動する） | あり | なし |
 
 `manual_launch.py` と `nav2_teleop_launch.py` は、中で `joy_launch.py` を起動する。
+
+## ロボットを動かすものの指定
+
+引数 `platform` で、ロボットを何の上で動かすかを選ぶ。`navigate.py` にも、`--platform` で同じ名前を付ける。
+
+| `platform` | 起動するもの | `use_sim_time` | `navigate.py` の判定 |
+|---|---|---|---|
+| `gazebo`（標準） | パッケージ `tb3_gazebo` の `simulation_launch.py` | 自動で `True` | Nav2の報告と、Gazebo上の実際の位置 |
+| `loopback` | `loopback_launch.py`。Nav2に付属の簡易シミュレータ | 自動で `True` | Nav2の報告だけ |
+| `real` | パッケージ `tb3_robot` の `robot_launch.py`。実機の中で使う | `False` | Nav2の報告だけ |
+| `remote` | なし。別のコンピュータ（実機の中）で動く `robot_launch.py` を使う | `False` | Nav2の報告だけ |
+| `none` | なし。そのほかの、別に動かしたロボットを使う | `False` | Nav2の報告だけ |
+
+- このパッケージは、Gazeboや実機のドライバのパッケージに依存しない。起動するときに名前で探し、なければエラーで終わる。`loopback` だけはNav2の一部なので、このパッケージから起動する。
+- `loopback` は、物理の計算をせず、指令どおりに動いたことにする。壁もすり抜ける。地図上の正しい位置を出すので、AMCLは起動しない。壁は地図から作るので、`slam:=True` はエラーになる。位置を受け取るまで動かないため、`start_pose.py` が `world.yaml` の `start` を伝える。
+- `use_sim_time` の標準は `False` である。`/clock` を出すシミュレータを別に動かしているときは、`platform:=none use_sim_time:=True` にし、`navigate.py` には `--platform none --use-sim-time` を付ける。
+- `real` と `remote` では、`joy_launch.py` がロボットの中で動く。Nav2との通信が切れても、ロボットを止めるためである。Nav2の指令は自動で `/cmd_vel_auto` に送られ、`nav2_launch.py` のままでも手動で割り込める。
+- どの `platform` でも、ロボットの側が次のtopicを受け持つ。`none` と `remote` のときは、別に動かしたロボットが出す。
+
+| topic | Gazebo | 実機 |
+|---|---|---|
+| `/scan_raw` → `/scan` | LiDARのプラグインと、歪みの補正 | LiDARのドライバと、歪みの補正 |
+| `/imu` | `sensor_model` のIMU | `turtlebot3_node`（基板OpenCRのIMU） |
+| `/joint_states` | 車輪の関節 | `turtlebot3_node` |
+| `/odom`、TFの `odom` → `base_footprint` | `tb3_gazebo` の `imu_odometry_node` が、車輪の回転とIMUの向きで計算 | `turtlebot3_node` が、同じ方法で計算 |
+| `base_footprint` からセンサー（`base_scan`、`imu_link`）までのTF | `robot_state_publisher` | 同じ |
+| `/cmd_vel`（受け取る） | 駆動のプラグイン | `turtlebot3_node`。Nav2は、その手前の `/cmd_vel_auto` に送る |
+
+- このパッケージとNav2は、`/imu` を直接は使わない。IMUが止まると `/odom` も止まり、LiDARの補正とNav2も動かなくなる。
+- Gazebo以外では、`navigate.py` は、`world.yaml` の `start` にロボットがいるとみなす。
+- シミュレータを加えるときは、そのパッケージに起動ファイルと、できれば、実際の位置を返す `real_position()` のあるモジュールを作り、`tb3_operation/platforms.py` の表に1行加える。
+
 
 ## ワールド、車体、センサーの指定
 
@@ -99,10 +130,12 @@ flowchart LR
 - `ros2_deskew_laser_scan` は、[公開されているノード](https://github.com/tosbaja/ros2_deskew_laser_scan)をForkして直した、別のパッケージである。`ros_ws/src/perception/` にある。設定は、その中の `config/lds_03.yaml` を使い、点の数、点の順番、時刻の付け方だけを `lidar.yaml` の値に替える。
 - `ros2_deskew_laser_scan` は、センサーのフォルダに `config/lidar.yaml` があるときだけ動く。
 
-**実機で使うとき**：ドライバのtopicを `scan_raw` に変え（`coin_d4_driver` では、パラメータ `topic_name`）、次を起動する。車体の `/odom` と、LiDARの位置のTFが要る。実機では、まだ確かめていない。
+補正は、ロボットの側の処理である。`launch/deskew_launch.py` が起動し、LiDARを動かすものが、それを同じコンピュータで使う。Gazeboでは `tb3_gazebo` の `simulation_launch.py`、実機では `tb3_robot` の `robot_launch.py` が自動で起動する。
+
+**ほかのロボットで使うとき**：ロボットの中で、次を起動する。ドライバのtopicは `scan_raw` に変える（`coin_d4_driver` では、パラメータ `topic_name`）。車体の `/odom` と、LiDARの位置のTFが要る。実機では、まだ確かめていない。
 
 ```bash
-ros2 launch ros2_deskew_laser_scan ros2_deskew_laser_scan.launch.py config:=lds_03.yaml
+ros2 launch tb3_operation deskew_launch.py sensor_model:=tb3_burger_kit
 ```
 
 LiDARを替えるときは、ドライバの時刻と点の順番を確かめる。違うと、補正で歪みが増える。上下が逆の取り付けは、計算のテストだけで確かめた。傾いた取り付けには対応していない。
@@ -198,7 +231,7 @@ Nav2の標準の構成では、`collision_monitor` が `/cmd_vel` に直接送�
 | ボタンを離す | キーを離す。ほかのキーを押すと、すぐに止まる | 止まる |
 
 - `nav2_teleop_launch.py` では、自律走行の途中でも割り込める。手を離すと、自律走行に戻る。操作している間も `navigate.py` の制限時間（1か所90秒）は進み、過ぎるとその目的地は `TIMEOUT` になる。
-- 実機など、ロボットを別に起動してNav2なしで動かす構成では、`joy_launch.py` だけを起動する。操作は同じである。指令には、標準でPCの時刻が付く。シミュレーションの時刻にそろえるときは、`joy_launch.py` に `use_sim_time:=True`、`joy.py` に `--use-sim-time` を付ける。
+- ロボットを別に起動してNav2なしで動かす構成（`platform:=none`）では、`joy_launch.py` だけを起動する。操作は同じである。指令には、標準でPCの時刻が付く。シミュレーションの時刻にそろえるときは、`joy_launch.py` に `use_sim_time:=True`、`joy.py` に `--use-sim-time` を付ける。
 
 ```bash
 ros2 launch tb3_operation joy_launch.py
@@ -209,7 +242,8 @@ ros2 launch tb3_operation joy_launch.py
 **制限**
 
 - **手動では、障害物の手前で止まらない。** Nav2の衝突防止は、自律走行の指令だけを確かめる。
-- **`twist_mux` か `stop.py` が落ちたときや、ロボットとの通信が切れたときは、走り続けることがある。** ロボットは最後の速度を保つ。`stop.py` は、落ちても1秒後に起動し直される。実機では、指令が途切れたら止まる仕組みが、ロボット側にも必要である。
+- **`twist_mux` か `stop.py` が落ちたときは、走り続けることがある。** ロボットは最後の速度を保つ。`stop.py` は、落ちても1秒後に起動し直される。
+- **`joy_launch.py` は、ロボットと同じコンピュータで動かす。** 別のコンピュータで動かすと、通信が切れたときに走り続ける。
 
 `joy.py` が強制終了したときや、Joypadのボタンを押したまま `Ctrl+C` で終えたときは、0.5秒ほどで止まる。
 
@@ -219,17 +253,21 @@ ros2 launch tb3_operation joy_launch.py
 
 | ファイル | 役割 |
 |---|---|
-| `launch/simulation_launch.py` | 指定したワールド、車体、センサーのシミュレーション |
 | `launch/nav2_launch.py` | シミュレーションとNav2 |
 | `launch/manual_launch.py` | Nav2なしのシミュレーションと手動操作 |
 | `launch/nav2_teleop_launch.py` | Nav2のシミュレーションと手動操作 |
+| `launch/deskew_launch.py` | LiDARの点群の歪みを補正する。Gazeboと実機で共通 |
+| `launch/loopback_launch.py` | 簡易シミュレータと、ロボットの形を出すノード |
 | `launch/joy_launch.py` | `/joy` を速度に変えて、`twist_mux` に通す。`stop.py` も起動する |
 | `scripts/joy.py` | Joypadかキーボードの操作を `/joy` に送る |
+| `scripts/start_pose.py` | 簡易シミュレータに開始位置を伝える。伝わると終わる |
 | `scripts/stop.py` | 速度0を送り続ける。ほかの指令が途切れたときに、ロボットを止めるため |
-| `scripts/navigate.py` | 目的地を回り、Gazebo上の実際の位置で判定する |
+| `scripts/navigate.py` | 目的地を回り、シミュレータ上の実際の位置で判定する |
 | `config/nav2.yaml` | Nav2の標準の設定から、どのロボットにも共通で変える値 |
 | `config/teleop.yaml` | ボタンの番号、`twist_mux` の優先度と待ち時間 |
 | `tb3_operation/environment.py` | 引数で指定された対象のフォルダを探す |
+| `tb3_operation/platforms.py` | 引数 `platform` で選ばれたものを起動し、`use_sim_time` を決める |
+| `tb3_operation/robot.py` | 車体とセンサーをまとめ、`robot_state_publisher` を起動する。どの `platform` でも共通 |
 | `urdf/robot.urdf.xacro` | 車体にセンサーを付けて、1つのロボットにまとめる |
 | `config/manual.rviz` | `manual_launch.py` のRVizの表示 |
 | `config/camera.rviz` | カメラの表示。`use_camera:=True` のときだけ、`manual.rviz` かNav2の標準の表示に加える |
