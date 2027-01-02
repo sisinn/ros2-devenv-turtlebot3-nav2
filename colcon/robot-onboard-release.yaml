@@ -1,0 +1,30 @@
+# Defaults for colcon with PROFILE=robot-onboard-release: Nav2 and the drivers in the
+# robot, at full speed.
+# Options on the command line win.
+build:
+  # Only these folders are searched. See core.yaml.
+  base-paths: &paths
+    - /ws/src/bringup
+    - /ws/src/environment
+    - /ws/src/localization
+    - /ws/src/perception
+    - /ws/src/planning
+    - /ws/src/robot/tb3_robot
+    - /ws/src/robot/turtlebot3/turtlebot3_node
+  # No symlink-install, so that install/ alone can be copied to the robot
+  # Together with MAKEFLAGS in the compose file, this limits memory and CPU
+  parallel-workers: 4
+  # Tests of Nav2 as a whole, which need more packages than the image has
+  packages-skip: [nav2_system_tests]
+  cmake-args:
+    - -DCMAKE_BUILD_TYPE=Release
+    - "-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG"
+    - "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG"
+    - -DBUILD_TESTING=OFF
+    # No RViz in the robot. This is for slam_toolbox, see patches/. compose.robot.yaml
+    # hides nav2_rviz_plugins.
+    - -DBUILD_RVIZ_PLUGIN=OFF
+test:
+  base-paths: *paths
+  packages-skip: [nav2_system_tests]
+  return-code-on-test-failure: true

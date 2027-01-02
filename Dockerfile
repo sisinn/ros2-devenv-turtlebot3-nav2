@@ -47,6 +47,9 @@ RUN apt-get update \
         ros-lyrical-twist-mux \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --chmod=644 colcon-defaults.yaml /usr/local/share/colcon-defaults.yaml
-ENV COLCON_DEFAULTS_FILE=/usr/local/share/colcon-defaults.yaml
+# Connection to a real robot. See compose.remote.yaml.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ros-lyrical-rmw-zenoh-cpp \
+    && rm -rf /var/lib/apt/lists/*
+
 USER ubuntu

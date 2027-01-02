@@ -33,8 +33,9 @@ Gazeboから `ros_gz_bridge` でROSに渡せる値と、IMUの値の求め方を
 | ROSのtopic | ROSの型 | 内容 | 出どころ |
 |---|---|---|---|
 | `/clock` | `rosgraph_msgs/Clock` | シミュレーションの時刻 | Gazebo本体 |
-| `/odom` | `nav_msgs/Odometry` | 車輪の回転角から計算した位置と速度（30Hz） | DiffDrive |
-| `/tf` | `tf2_msgs/TFMessage` | `odom` → `base_footprint` | DiffDrive |
+| `/odom_wheels` | `nav_msgs/Odometry` | 車輪の回転角から計算した位置と速度（30Hz） | DiffDrive |
+| `/odom` | `nav_msgs/Odometry` | 進んだ距離を `/odom_wheels`、向きを `/imu` から計算した位置と速度（30Hz） | `tb3_gazebo` の `imu_odometry_node` |
+| `/tf` | `tf2_msgs/TFMessage` | `odom` → `base_footprint` | 同上 |
 | `/joint_states` | `sensor_msgs/JointState` | 左右の車輪の角度、速度、力（30Hz） | JointStatePublisher |
 | `/imu` | `sensor_msgs/Imu` | 角速度、加速度、姿勢（200Hz、4章） | `imu` センサー |
 | `/scan_raw` | `sensor_msgs/LaserScan` | LiDARの距離（400点、10Hz）。`ros_gz_bridge` を通らず、プラグインが直接出す（[06](06_lidar-deskew.md)） | 自作のプラグイン `gazebo_turning_2dlidar_system` |
@@ -42,8 +43,9 @@ Gazeboから `ros_gz_bridge` でROSに渡せる値と、IMUの値の求め方を
 | `/camera/depth/image_raw`、`camera_info`、`points` | `sensor_msgs/Image`、`CameraInfo`、`PointCloud2` | 深度の画像と点群 | `rgbd_camera` センサー |
 
 - カメラの値は、`tb3_waffle_kit` で `use_camera:=True` のときだけ出る。
+- `imu_odometry:=False` のときは、DiffDriveの値がそのまま `/odom` と `/tf` に出る。
 - `/cmd_vel` は逆向きで、ROSからGazeboに渡す。
-- `/clock` は `simulation_launch.py`、ほかは車体とセンサーの `config/bridge.yaml` に書いてある。
+- `/clock` は `tb3_gazebo` の `simulation_launch.py`、ほかは車体とセンサーの `config/bridge.yaml` に書いてある。
 
 ---
 
@@ -130,7 +132,7 @@ flowchart TD
 
 - 実機の姿勢には誤差やドリフトがある。`orientation` に頼る処理は、シミュレーションでうまくいっても、実機では精度が落ちる。
 - 間隔は一定にならない。物理演算が3ms刻みなので、平均は200Hzでも、6、6、3msの繰り返しになる計算である。
-- `tb3_operation` の起動ファイルと設定には、`/imu` を使う処理がない。`/odom` の計算にも使われていない。
+- `/odom` の向きは、`orientation` から求める。このため、シミュレーションの `/odom` の向きは、実機より正確である。
 
 ---
 
