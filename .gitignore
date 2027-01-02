@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Settings of the editor
+.vscode/
+
 
 # Keys and logs
 *.pem

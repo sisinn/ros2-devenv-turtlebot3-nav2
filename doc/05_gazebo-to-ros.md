@@ -11,7 +11,7 @@ Gazeboから `ros_gz_bridge` でROSに渡せる値と、IMUの値の求め方を
 |---|---|---|
 | gz-sim、gz-sensors、gz-physics | 10.7.0、10.2.0、9.6.1 | イメージ `osrf/ros:lyrical-simulation` に入っている版 |
 | ros_gz | 3.0.12 | 同上 |
-| `model-definition-turtlebot3-nav2` | 0.0.5 | `ws.repos` の版 |
+| `model-definition-turtlebot3-nav2` | 0.0.5 | LiDARだけは、LDS-03に替えた後のもの |
 | `nav2_minimal_turtlebot_simulation` | 1.3.0 | `ws.repos` の版 |
 | DART（物理エンジン） | 6.13.2 | イメージの版とは合わせていない |
 
@@ -37,7 +37,7 @@ Gazeboから `ros_gz_bridge` でROSに渡せる値と、IMUの値の求め方を
 | `/tf` | `tf2_msgs/TFMessage` | `odom` → `base_footprint` | DiffDrive |
 | `/joint_states` | `sensor_msgs/JointState` | 左右の車輪の角度、速度、力（30Hz） | JointStatePublisher |
 | `/imu` | `sensor_msgs/Imu` | 角速度、加速度、姿勢（200Hz、4章） | `imu` センサー |
-| `/scan` | `sensor_msgs/LaserScan` | LiDARの距離（360点、5Hz） | `gpu_lidar` センサー |
+| `/scan_raw` | `sensor_msgs/LaserScan` | LiDARの距離（400点、10Hz）。`ros_gz_bridge` を通らず、プラグインが直接出す（[06](06_lidar-deskew.md)） | 自作のプラグイン `gazebo_turning_2dlidar_system` |
 | `/camera/color/image_raw`、`camera_info` | `sensor_msgs/Image`、`CameraInfo` | カラー画像 | `camera` センサー |
 | `/camera/depth/image_raw`、`camera_info`、`points` | `sensor_msgs/Image`、`CameraInfo`、`PointCloud2` | 深度の画像と点群 | `rgbd_camera` センサー |
 

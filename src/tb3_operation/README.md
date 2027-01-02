@@ -77,6 +77,36 @@ Nav2の設定は、引数 `params_file` のファイルに、このパッケー�
 
 `slam:=True` のときは、経路を計画するための地図（グローバルコストマップ）の大きさを、`world.yaml` の `bounds` の範囲に固定する。標準ではSLAMの地図に大きさを合わせ、それが変わるたびに障害物をすべて忘れる。カメラだけに見える低い障害物は、カメラがもう一度そちらを向くまで戻らず、その間は障害物を通る経路が作られてしまう。`bounds` の外には行けない。`bounds` のないワールドは、標準のまま動く。
 
+## LiDARの歪みの補正
+
+LiDARは、回りながら1点ずつ測る。走っていると、1周する間に車体が動き、点群が歪む。Nav2とSLAMは、1周分を同じ瞬間の値として扱うので、その前に補正する。
+
+```mermaid
+flowchart LR
+    gazebo["Gazeboのプラグイン<br>gazebo_turning_2dlidar_system"] --> t_raw(["/scan_raw<br>歪んだ点群。10Hz"])
+    driver["実機のドライバ"] -.-> t_raw
+    t_raw --> deskew["ros2_deskew_laser_scan"]
+    t_odom(["/odom"]) --> deskew
+    deskew --> t_scan(["/scan<br>補正した点群。10Hz"])
+    t_scan --> nav2["Nav2、SLAM、RViz"]
+```
+
+- `gazebo_turning_2dlidar_system` は、歪んだ点群を、実機のドライバと同じ形式で出す。仕組みと設定は、[中のREADME](../gazebo_turning_2dlidar_system/README.md) にある。
+- `ros2_deskew_laser_scan` は、各点を測った時刻のLiDARの位置をオドメトリから求め、1周の終わりの位置から見た値に直す。点の数は、いつも同じにする。実機では1周ごとに変わり、`slam_toolbox` が点の数の違うものを受け付けないためである。
+- 測れなかった方向は `NaN` にする。
+- 1周を覆うオドメトリが届くまで待つので、`/scan` は少し遅れる（シミュレーションで平均0.014秒）。オドメトリが届かないと `/scan` は出ず、`Dropped a scan` という警告が出る。
+- `deskew:=False` を付けると、`ros2_deskew_laser_scan` を動かさず、歪んだままの点群を `/scan` に出す。
+- `ros2_deskew_laser_scan` は、[公開されているノード](https://github.com/tosbaja/ros2_deskew_laser_scan)をForkして直した、別のパッケージである。`ros_ws/src/perception/` にある。設定は、その中の `config/lds_03.yaml` を使い、点の数、点の順番、時刻の付け方だけを `lidar.yaml` の値に替える。
+- `ros2_deskew_laser_scan` は、センサーのフォルダに `config/lidar.yaml` があるときだけ動く。
+
+**実機で使うとき**：ドライバのtopicを `scan_raw` に変え（`coin_d4_driver` では、パラメータ `topic_name`）、次を起動する。車体の `/odom` と、LiDARの位置のTFが要る。実機では、まだ確かめていない。
+
+```bash
+ros2 launch ros2_deskew_laser_scan ros2_deskew_laser_scan.launch.py config:=lds_03.yaml
+```
+
+LiDARを替えるときは、ドライバの時刻と点の順番を確かめる。違うと、補正で歪みが増える。上下が逆の取り付けは、計算のテストだけで確かめた。傾いた取り付けには対応していない。
+
 ## 手動とNav2の切り替え
 
 `twist_mux` が、手動とNav2の指令のどちらか一方だけをロボットに送る。どちらも途切れたら、速度0を送って止める。次の図は、`nav2_teleop_launch.py` を起動したときの、速度の指令の流れである。四角がノード、角の丸い枠がtopicを表す。

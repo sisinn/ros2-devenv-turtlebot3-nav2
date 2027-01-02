@@ -51,7 +51,7 @@ ros_ws/src/environment/    setup.sh が model-definition-turtlebot3-nav2 を取�
 
 ### 2.1 フォルダを作る
 
-`world_model/depot/` を `world_model/my_room/` にコピーし、次のように変える。
+`world_model/tb3_sandbox/` を `world_model/my_room/` にコピーし、次のように変える。
 
 | ファイル | 変えるところ |
 |---|---|
@@ -130,13 +130,14 @@ ros_ws/src/environment/    setup.sh が model-definition-turtlebot3-nav2 を取�
 
 | プラグイン | ないとき |
 |---|---|
-| `Physics` | 何も動かない |
+| `Physics` | 何も動かず、LiDARの値も出ない |
 | `UserCommands` | ロボットを置けない |
-| `Sensors` | LiDARとカメラの値が出ない |
+| `Sensors` | カメラの値が出ない |
 | `Imu` | IMUの値が出ない |
 | `SceneBroadcaster` | Gazeboの画面に何も出ない。画面なしのときは要らない |
 
-- すでにあるワールドを使うときは、`depot` のように `xacro:include` で読み込む。そのワールドにも、上のプラグインがあるかを確かめる。
+- **LiDARに見せたい物には、`<visual>` だけでなく `<collision>` も書く。** LiDARは、物理エンジンの当たり判定で測る。カメラは逆に、`<visual>` だけを見る。配布されているモデルには、`<collision>` のない物がある。中身を変えずに加えるには、`depot` の `world.sdf.xacro` のように `experimental:params` を使う。
+- すでにあるワールドを使うときは、`tb3_sandbox` のように `xacro:include` で読み込む。そのワールドにも、上のプラグインがあるかを確かめる。
 - `model://<名前>` でモデルを読み込むときは、その親フォルダを `world.yaml` の `model_paths` に書く。
 
 ### 2.3 `world.yaml` を書く
@@ -244,17 +245,24 @@ LiDARの高さなどが変わるので、センサーの一式も作る（4章�
 | ファイル | 変えるところ |
 |---|---|
 | `config/calibration.yaml` | 取り付け位置。1段目は車体から一式まで、2段目は一式から各センサーまで |
+| `config/lidar.yaml` | LiDARの点の数、回転の速さ、測れる距離、ドライバの時刻と点の順番。回りながら測るLiDARだけに要る |
 | `config/camera.yaml` | カメラの画角、解像度、更新の頻度、見える距離。`r200.urdf.xacro` を使う一式だけに要る |
 | `urdf/sensors.urdf.xacro` | 使うセンサーの一覧。`parts/` の部品を読み込んで並べる |
 | `config/bridge.yaml` | ROSに渡すtopic |
 | `config/nav2.yaml` | Nav2が使うセンサーと、その距離 |
 
-**新しい種類のセンサー**は、`parts/urdf/` に部品を1つ加える。`lds_01.urdf.xacro` をコピーし、次をそろえる。
+**新しい種類のセンサー**は、`parts/urdf/` に部品を1つ加える。`lds_03.urdf.xacro` をコピーし、次をそろえる。
 
 1. マクロの先頭で `<xacro:mount parent="${parent}" child="<リンク>"/>` を呼ぶ。
 2. 同じ名前のリンクを、`calibration.yaml` の `sensor_kit_base_link` の下に書く。なければ、起動時に `The yaml dictionary has no key` というエラーになる。
 3. センサーの `<topic>` と、`bridge.yaml` の `topic_name` をそろえる。`<frame_id>` は、値の基準になるリンクにする。
 4. 最短距離（LiDARの `min`、カメラの `near`）は、自分の外装より遠くする。短いと、外装が障害物に見える。
+
+**回りながら測るLiDAR**は、1周する間に車体が動くので、走ると点群が歪む。`lds_03.urdf.xacro` は、プラグイン `gazebo_turning_2dlidar_system`（このリポジトリの `src/gazebo_turning_2dlidar_system/`）で、この歪みも再現する。一式に `config/lidar.yaml` があると、起動ファイルが、補正するノードを加える。
+
+- センサーの種類は `lidar` にし、topicは `$(arg scan_topic)` にする。起動ファイルが、補正の有無に合わせて名前を渡す。プラグインがROSに直接出すので、`bridge.yaml` には書かない。
+- `reversed` と `stamp_at_end` は、実機のドライバのソースで確かめる。違うと、補正で歪みが増える。`reversed` は、点を測った順と逆に並べているとき、`stamp_at_end` は、1周の終わりの時刻を付けているときに `true` にする。
+- 歪みを考えないときは、`lidar.yaml` を置かず、プラグインの代わりに、種類を `gpu_lidar`、topicを `/scan` にして、`bridge.yaml` にも書く。
 
 カメラのように計算の重いセンサーは、`r200.urdf.xacro` のように `$(arg use_camera)` で囲む。
 

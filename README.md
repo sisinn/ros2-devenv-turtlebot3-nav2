@@ -21,6 +21,7 @@ Nav2、SLAM、ロボットのモデルは、直したり、機能やデバッグ
 └ ros_ws/
    ├ src/<役割>/<リポジトリ>/      場所は ws.repos で決まる
    ├ src/bringup/tb3_operation/    コンテナの中でだけ、このリポジトリの src/tb3_operation/ が見える
+   ├ src/simulation/gazebo_turning_2dlidar_system/    同じように、このリポジトリの src/gazebo_turning_2dlidar_system/ が見える
    ├ src/environment/              ワールド、車体、センサーの定義（model-definition-turtlebot3-nav2）
    └ build/、install/、log/
 ```
@@ -112,6 +113,10 @@ docker compose exec dev ros-env ros2 run tb3_operation navigate.py --world-model
 
 - ワールドを替えたら、`navigate.py` にも `--world-model <名前>` を付ける。
 - センサーの取り付け位置は、`ros_ws/src/environment/sensor_model/tb3/<センサー>/config/calibration.yaml` にある。変えたら、起動し直す。
+- LiDARは、今のTurtleBot3に付いているLDS-03（1周0.1秒、400点、0.1〜12m）である。性能は、同じフォルダの `lidar.yaml` にある。実機と同じように回りながら測るので、走ると点群が歪む。標準では、歪みをオドメトリで補正してからNav2とSLAMに渡す。`deskew:=False` を付けると、補正しないときの動きを試せる。
+  - `/scan_raw`：補正する前。実機のドライバが出すものと同じ形式
+  - `/scan`：補正した後。Nav2、SLAM、RVizが使う
+- LiDARに見えるのは、モデルに当たり判定（`<collision>`）のある物だけである。見た目（`<visual>`）だけの物は、カメラにしか見えない。
 - カメラは、標準では動かさない。`use_camera:=True` を付けると、次のtopicに出る。RVizにも表示される。カメラがあるのは `tb3_waffle_kit` だけである。
   - `/camera/color/image_raw`：カラー画像。Nav2は使わない
   - `/camera/depth/image_raw`：深度の画像
@@ -125,7 +130,7 @@ docker compose exec dev ros-env ros2 run tb3_operation navigate.py --world-model
 |---|---|---|
 | `world_model/<ワールド>/` | `<ワールド>_world`。1つずつ分かれている | Gazeboのワールド、地図、開始位置、目的地 |
 | `body_model/tb3/<車体>/` | `tb3_body_model` | 車体の形、駆動、手動の速度、Nav2に伝える半径と速度 |
-| `sensor_model/tb3/<センサー>/` | `tb3_sensor_model` | センサーの形、取り付け位置、Nav2に伝える `scan` の設定 |
+| `sensor_model/tb3/<センサー>/` | `tb3_sensor_model` | センサーの形、取り付け位置、LiDARの性能、Nav2に伝える `scan` の設定 |
 
 起動ファイルは、車体にセンサーを付けて1つのロボットにまとめ、GazeboとRVizの両方で使う。`tb3/parts/` には、TurtleBot3の車輪やLiDARなど、共通の部品がある。
 
@@ -202,7 +207,7 @@ colcon build --packages-select nav2_controller            # 変えたパッケ�
 colcon build --packages-above nav2_util                   # それを使うものもビルドする
 ```
 
-- このリポジトリの `src/tb3_operation/` も、コンテナの中では `/ws/src/bringup/tb3_operation/` にあり、同じようにビルドできる。PCでは `ros_ws` の側は空に見えるので、このリポジトリの側を編集する。
+- このリポジトリの `src/tb3_operation/` と `src/gazebo_turning_2dlidar_system/` も、コンテナの中では `/ws/src/bringup/tb3_operation/` と `/ws/src/simulation/gazebo_turning_2dlidar_system/` にあり、同じようにビルドできる。PCでは `ros_ws` の側は空に見えるので、このリポジトリの側を編集する。
 - Python、起動ファイル、設定（YAML）の変更は、ビルドし直さなくても反映される。ファイルを加えたときは、ビルドし直す。
 - ヘッダーやメッセージの定義を変えたときは、2つ目の方法を使う。
 - ビルドの後、シミュレーションを起動し直す。
@@ -267,6 +272,7 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 | `config/camera.rviz` | `use_camera:=True` のときに、RVizの表示に加えるもの |
 | `scripts/joy.py` | Joypadかキーボードの操作を `/joy` に送る |
 | `scripts/stop.py` | 速度0を送り続ける。ほかの指令が途切れたときに、ロボットを止めるため |
+| `src/gazebo_turning_2dlidar_system/` | 回りながら測るLiDARを再現する、Gazeboのプラグイン。仕組みと設定は [中のREADME](src/gazebo_turning_2dlidar_system/README.md) にある |
 | `compose.joy.yaml` | Joypadをコンテナに渡す |
 | そのほかの `compose*.yaml` | 画面やGPUの設定を `ros2-devenv` から読み込む |
 
@@ -286,21 +292,10 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
 - SLAMでは、50cmほどの狭い隙間を通る経路と遠回りの経路が入れ替わり、数秒迷うことがある。地図の誤差で、通れるかどうかの判定が変わるためである。
 - PCのCPUに余裕がないと、センサーや位置の情報が遅れて、目的地が `FAILED` になることがある。ログには `Unable to transform goal pose into costmap frame` か `Failed to transform end pose to global frame` と出る。ほかの重い処理を止めてから、もう一度走らせる。
 - 起動の直後に、ノードの間の応答が失われることがある。`navigate.py` は、時間切れを設けて自動で送り直す。`did not become active` か `AMCL did not accept the initial pose` と表示して終わったときは、シミュレーションを起動し直す。
-- **LiDARが1周する間に車体が動いて生じる、点群の歪みに対応していない。** 実機のLiDARには、回りながら順に測るものが多く、走りながら測ると形が歪む。ソースを読んで分かったことで、実機では確かめていない。
-  - シミュレーションでは、360度を同じ瞬間に測るので、歪みが出ない。**シミュレーションで走れても、実機の歪みに耐えられるとはいえない。**
-  - Nav2（自己位置推定、コストマップ、衝突防止）とSLAMは、1周の間の動きを補正しない。
-  - 影響は、旋回中に大きい。1周に0.2秒かかるLiDARで、Nav2の上限の1.9rad/sで旋回すると、1周の間に約22度回り、3m先の壁は最大で約1.1mずれる。
-  - 対応するには、各点を測った時刻のオドメトリで位置を直すノードを、`/scan` の手前に加える。確かめるために、シミュレーションでも歪みを作る必要がある。LiDARのドライバが付ける時刻と点の順番も、先に確かめる。
-- **シミュレーションのLiDARは、今売られているTurtleBot3のものと機種が違う。** シミュレーションは初期のLDS-01で、ROBOTISのマニュアルによると、実機は2022年からLDS-02、2025年からLDS-03に替わった。シミュレーションの結果は、今の実機にそのままは当てはまらない。使う実機の型番を確かめ、それに合わせる必要がある。
-
-  | | シミュレーションの設定 | LDS-01の仕様 | LDS-03の仕様 |
-  |---|---|---|---|
-  | 測れる距離 | 0.12〜20m | 0.12〜3.5m | 0.05〜12m |
-  | 1秒に測る回数 | 5周 | 5周 | 10周 |
-  | 角度の細かさ | 約1度 | 1度 | 0.9度 |
-
-  - 最大の距離は、LDS-01の仕様とも違い、どの実機よりも長い。
-  - 実機では、ドライバも機種ごとに違う。
+- LiDARの歪みの補正は、実機では確かめていない。次のことが分かっている。
+  - オドメトリを信じて直すので、車輪が滑ると、その分は直らない。動いている人や物の歪みも直らない。
+  - 左に速く旋回している間は、正面の少し右に、最大で約11度の測れない範囲ができる。LiDARが1周する間に、車体が回るためである。
+  - シミュレーションのLDS-03は、公式の仕様とドライバのソースに合わせたものである。形は、寸法だけを合わせた箱と円筒で、高さの内訳と回転軸の位置は推定である。
 - 実機、Joypadの実物、人や物が動く環境では、確かめていない。
 
 ## ライセンス

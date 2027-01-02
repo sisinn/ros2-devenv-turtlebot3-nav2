@@ -69,7 +69,8 @@ flowchart LR
 | | `config/teleop.yaml` | 手動の速度 |
 | `sensor_model` | `urdf/sensors.urdf.xacro` | センサーの形と性能 |
 | | `config/calibration.yaml` | 取り付け位置 |
-| | `config/bridge.yaml` | `scan`、`imu`、カメラの画像 |
+| | `config/bridge.yaml` | `imu`、カメラの画像。LDS-03は、プラグインがROSに直接出すので書かない |
+| | `config/lidar.yaml` | なくてもよい。回りながら測るLiDARの性能（[06](06_lidar-deskew.md)） |
 | | `config/nav2.yaml` | Nav2の設定のうち、センサーで決まる値 |
 
 - **ワールドには、`Physics`、`UserCommands`、`Sensors`、`Imu` のプラグインが要る。** ないと、ロボットを置けなかったり、センサーの値が出なかったりする。画面に表示するには `SceneBroadcaster` も要る。

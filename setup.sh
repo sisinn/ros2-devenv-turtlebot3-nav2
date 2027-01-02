@@ -11,9 +11,9 @@ if [ -z "${ROS_WS:-}" ] && [ -f .env ]; then
   ROS_WS="$(sed -n 's/^ROS_WS=//p' .env | tail -n 1)"
 fi
 ws="${ROS_WS:-../ros_ws}"
-# compose.yaml mounts src/tb3_operation on this folder, which stays empty here.
-# Without it, Docker would create it as root.
-mkdir -p "$ws/src/bringup/tb3_operation"
+# compose.yaml mounts the packages in src on these folders, which stay empty here.
+# Without them, the container does not start.
+mkdir -p "$ws/src/bringup/tb3_operation" "$ws/src/simulation/gazebo_turning_2dlidar_system"
 # Empty in workspaces from when environment was mounted too. vcs would skip it.
 if [ -d "$ws/src/environment" ]; then
   rmdir --ignore-fail-on-non-empty "$ws/src/environment"
