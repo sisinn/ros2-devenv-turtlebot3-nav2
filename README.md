@@ -463,7 +463,7 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 
 ## 実機で動かす
 
-**実機では、まだ確かめていない。** 本物のドライバを、シリアル通信をまねるプログラムにつないで、PCの上で確かめた。arm64でのビルドと実行も、まだである。最初は、車輪を浮かせて試す。
+**実機では、まだ確かめていない。** 本物のドライバを、シリアル通信をまねるプログラムにつないで、PCの上で確かめた。arm64は、`robot-driver` だけを、PCのエミュレーションで確かめた。最初は、車輪を浮かせて試す。
 
 対象は、LiDARがLDS-03のTurtleBot3と、64ビットのOS（arm64）とDockerの入ったロボットのコンピュータである。PCとロボットを、同じネットワークにつなぐ。**ロボットの中では、ソースをビルドしない。** PCでビルドし、結果をコピーする。
 
@@ -480,7 +480,17 @@ colcon build --packages-select slam_toolbox --cmake-args "-DCMAKE_CXX_FLAGS_RELE
 
 ```bash
 docker run --privileged --rm tonistiigi/binfmt --install arm64
+docker run --rm --platform linux/arm64 alpine uname -m        # aarch64 と出れば使える
 ```
+
+この環境をIncusのコンテナの中で動かしている場合は、登録がすぐに消えて、2行目が `exec format error` になる。先に次を実行し、登録を保つコンテナを動かしておく。その後、上の2行を実行する。設定が変わるのは、そのIncusのコンテナの中だけである。
+
+```bash
+docker run -d --name binfmt --privileged alpine \
+  sh -c 'mount -t binfmt_misc binfmt /proc/sys/fs/binfmt_misc; exec sleep infinity'
+```
+
+使い終わったら、`docker rm -f binfmt` で元に戻す。
 
 その後、ロボットの `PROFILE` を指定して、イメージを作り、ビルドする。次は `robot-driver` の例である。
 
@@ -489,7 +499,7 @@ PROFILE=robot-driver docker compose -f compose.robot.yaml build build
 PROFILE=robot-driver docker compose -f compose.robot.yaml run --rm build
 ```
 
-エミュレーションは遅い。`robot-driver` のソースは少ないが、`robot-onboard-*` はNav2全体をビルドするので、PC用のビルド（約10分）よりずっと長くかかる。
+エミュレーションでのビルドは、6〜10倍の時間がかかる。`robot-driver` は、イメージが約2分、ソースが約4分だった。`robot-onboard-*` はNav2全体をビルドするので、1〜2時間かかる見込みである（試していない）。
 
 ### 2. ロボットを用意する（ロボット）
 
@@ -651,7 +661,7 @@ docker compose exec dev bash -c 'timeout 5 bash -c "</dev/tcp/<PCのアドレス
   - 左に速く旋回している間は、正面の少し右に、最大で約11度の測れない範囲ができる。LiDARが1周する間に、車体が回るためである。
   - シミュレーションのLDS-03は、公式の仕様とドライバのソースに合わせたものである。形は、寸法だけを合わせた箱と円筒で、高さの内訳と回転軸の位置は推定である。
 - `/cmd_vel` には、Nav2のドッキングと追従のノードも直接つながっている。この2つの機能を使うと、指令が `twist_mux` を通らない。使わなければ、何も送られない。
-- 実機、arm64、Joypadの実物、人や物が動く環境では、確かめていない。
+- 実機、arm64で動かすNav2、Joypadの実物、人や物が動く環境では、確かめていない。
 
 ## ライセンス
 

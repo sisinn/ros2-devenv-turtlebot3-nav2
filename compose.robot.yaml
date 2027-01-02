@@ -8,7 +8,9 @@ x-common: &common
     context: .
     dockerfile: Dockerfile.robot
     target: ${PROFILE}
-  # That of the computer in the robot
+    # That of the computer in the robot. The one below is only for running: without
+    # this one, the PC would build an image for itself.
+    platforms: ["${ROBOT_PLATFORM:-linux/arm64}"]
   platform: ${ROBOT_PLATFORM:-linux/arm64}
   init: true
   security_opt: ["no-new-privileges:true"]
